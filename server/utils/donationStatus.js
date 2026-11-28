@@ -11,6 +11,13 @@ const deadlines = ['expiryDate', 'pickupWindow.endTime'];
 const openWindow = now => Object.fromEntries(deadlines.map(field => [field, { $gt: now }]));
 /** @param {Date} now */
 const closedWindow = now => deadlines.map(field => ({ [field]: { $lte: now } }));
+// Aggregations compare BSON types directly, unlike the date filters used by find().
+/** @param {Date} now */
+const openWindowExpression = now => ({
+  $and: deadlines.map(field => ({
+    $and: [{ $eq: [{ $type: `$${field}` }, 'date'] }, { $gt: [`$${field}`, now] }]
+  }))
+});
 /** @param {DonationWindow} donation */
 const effectiveStatus = (donation, now = new Date()) => (
   expirable.includes(donation.status) && [donation.expiryDate, donation.pickupWindow?.endTime].some(date => date && date <= now)
@@ -34,4 +41,4 @@ function applyStatus(query, status, now = new Date()) {
   } else if (status) query.status = status;
 }
 
-module.exports = { statuses, openWindow, effectiveStatus, statusExpression, applyStatus };
+module.exports = { statuses, openWindow, openWindowExpression, effectiveStatus, statusExpression, applyStatus };

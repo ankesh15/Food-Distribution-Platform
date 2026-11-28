@@ -7,12 +7,17 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const http = require('http');
 const socketIo = require('socket.io');
-const { randomUUID } = require('node:crypto');
+const { requestLog, writeLog, errorName } = require('./utils/logger');
+const { errorHandler } = require('./utils/httpError');
+const { drain } = require('./services/backgroundJobs');
 const { origins: allowedOrigins } = require('./config/httpSecurity');
 const { socketOptions, secureSockets } = require('./services/socketSecurity');
 const { hasAdminKeys } = require('./services/adminMfa');
 const app = express();
 const server = http.createServer(app);
+let stopping = false;
+let starting;
+let shutdownTask;
 app.set('query parser', 'simple');
 if (process.env.TRUST_PROXY_HOPS) {
   const hops = Number(process.env.TRUST_PROXY_HOPS);
@@ -32,9 +37,7 @@ app.use(helmet({ contentSecurityPolicy: {
     connectSrc: ["'self'", ...allowedOrigins, ...allowedOrigins.map(origin => origin.replace(/^http/, 'ws'))], objectSrc: ["'none'"], frameAncestors: ["'none'"]
   }
 } }));
-app.use('/api/', (req, res, next) => {
-  req.id = randomUUID();
-  res.set({ 'X-Request-Id': req.id, 'Cache-Control': 'no-store' });
+app.use('/api/', requestLog, (req, res, next) => {
   if (req.get('Origin') && !allowedOrigins.includes(req.get('Origin'))) {
     return res.status(403).json({ message: 'Request origin rejected' });
   }
@@ -43,7 +46,7 @@ app.use('/api/', (req, res, next) => {
 app.use(cors({ origin: allowedOrigins, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] }));
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true, message: { message: 'Too many authentication attempts. Try again in 15 minutes.' } });
 app.use(['/api/auth/login', '/api/auth/register', '/api/users/password'], authLimiter);
-app.use('/api/auth/refresh', rateLimit({ windowMs: 60000, max: 120, standardHeaders: true, legacyHeaders: false }));
+app.use('/api/auth/refresh', rateLimit({ windowMs: 60000, max: 120, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many session refresh requests. Try again later.' } }));
 const recoveryLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 12, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many account requests. Try again later.' } });
 app.use(['/api/auth/forgot-password', '/api/auth/resend-verification', '/api/auth/reset-password', '/api/auth/verify-email'], recoveryLimiter);
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: process.env.NODE_ENV === 'production' ? 600 : 2000, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests. Please try again later.' } }));
@@ -62,16 +65,16 @@ app.use('/api/', (req, res, next) => {
 });
 app.use('/uploads', helmet.crossOriginResourcePolicy({ policy: 'cross-origin' }), require('./routes/uploads'));
 app.get('/api/health', (req, res) => {
-  const ready = mongoose.connection.readyState === 1;
+  const ready = !stopping && mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({ status: ready ? 'OK' : 'degraded', database: ready ? 'connected' : 'unavailable', timestamp: new Date().toISOString() });
 });
 app.get('/api/live', (req, res) => res.json({ status: 'OK' }));
-app.use('/api/auth', require('./routes/auth'));
-app.use('/api/users', require('./routes/users'));
-app.use('/api/donations', require('./routes/donations'));
-app.use('/api/admin', require('./routes/admin'));
-app.use('/api/notifications', require('./routes/notifications'));
-app.use('/api/requests', require('./routes/requests'));
+app.use('/api/auth', require('./domains/auth/routes'));
+app.use('/api/users', require('./domains/users/routes'));
+app.use('/api/donations', require('./domains/donations/routes'));
+app.use('/api/admin', require('./domains/admin/routes'));
+app.use('/api/notifications', require('./domains/notifications/routes'));
+app.use('/api/requests', require('./domains/requests/routes'));
 app.get('/api/stats/public', async (req, res, next) => {
   try {
     const User = require('./models/User');
@@ -90,14 +93,9 @@ if (process.env.NODE_ENV === 'production') {
   app.get('/{*path}', (req, res, next) => res.sendFile(path.join(build, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }, error => error && next(error)));
 }
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
-app.use((err, req, res, next) => {
-  if (res.headersSent) return next(err);
-  if (err.name === 'CastError' || err.name === 'ValidationError') return res.status(400).json({ message: 'Invalid input' });
-  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
-  if (status === 500) console.error('Request failed:', err.name);
-  res.status(status).json({ message: status === 500 ? 'Something went wrong. Please try again.' : (status === 413 ? 'Request is too large' : 'Invalid request') });
-});
-async function start() {
+app.use(errorHandler);
+
+async function boot() {
   if (process.env.NODE_ENV === 'production') {
     if (!require('./services/emailService').emailConfigured()) throw new Error('SMTP settings are required in production');
     if (!hasAdminKeys()) throw new Error('Administrator MFA configuration is required in production');
@@ -105,19 +103,60 @@ async function start() {
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is required');
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
-  server.listen(process.env.PORT || 5000, () => console.log('FoodShare server started'));
-}
-async function shutdown() {
-  await new Promise(resolve => io.close(resolve));
-  await require('./services/backgroundJobs').drain();
-  await mongoose.disconnect();
-}
-if (require.main === module) {
-  start().catch(error => { console.error('Startup failed:', error.name); process.exitCode = 1; });
-  for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
-    const timer = setTimeout(() => process.exit(1), 10000); timer.unref();
-    shutdown().then(() => process.exit(0));
+  if (stopping) return;
+  await new Promise((resolve, reject) => {
+    const onError = error => reject(error);
+    server.once('error', onError);
+    server.listen(process.env.PORT || 5000, () => {
+      server.off('error', onError);
+      resolve();
+    });
   });
+  writeLog('info', 'server_started');
+}
+
+function start() {
+  return starting ??= boot();
+}
+
+function shutdown() {
+  stopping = true;
+  return shutdownTask ??= (async () => {
+    await starting?.catch(() => {});
+    try {
+      await new Promise((resolve, reject) => {
+        io.close(error => {
+          if (error && error.code !== 'ERR_SERVER_NOT_RUNNING') reject(error);
+          else resolve();
+        }).catch(reject);
+      });
+    } finally {
+      await drain();
+      await mongoose.disconnect();
+    }
+  })();
+}
+
+if (require.main === module) {
+  start().catch(error => {
+    writeLog('error', 'server_start_failed', { error: errorName(error) });
+    process.exitCode = 1;
+    return shutdown().catch(failure => writeLog('error', 'server_shutdown_failed', { error: errorName(failure) }));
+  });
+  function stop(signal) {
+    if (stopping) return;
+    writeLog('info', 'server_stopping', { signal });
+    const timer = setTimeout(() => {
+      writeLog('error', 'server_shutdown_timeout');
+      process.exit(1);
+    }, 10000);
+    timer.unref();
+    shutdown().then(() => writeLog('info', 'server_stopped')).catch(error => {
+      writeLog('error', 'server_shutdown_failed', { error: errorName(error) });
+      process.exitCode = 1;
+    }).finally(() => clearTimeout(timer));
+  }
+  for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => stop(signal));
 }
 module.exports = app;
 module.exports.server = server;

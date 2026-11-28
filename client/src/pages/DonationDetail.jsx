@@ -1,3 +1,4 @@
+import { allowsDonationAction } from '../donationActions';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { assetUrl } from '../config';
@@ -111,7 +112,10 @@ const DonationDetail = () => {
   const isClaimedByMe = Boolean(user && (donation.claimedBy?.recipient?._id || donation.claimedBy?.recipient) === user._id);
   const isOwner = Boolean(user && (donation.donor?._id || donation.donor) === user._id);
   const hasClaim = Boolean(donation.claimedBy?.recipient);
-  const expiredClaim = donation.status === 'expired' && hasClaim;
+  const allows = action => allowsDonationAction(action, donation.status, hasClaim);
+  const ownerActions = isOwner && ['edit', 'cancel', 'delete'].some(allows);
+  const canClaim = allows('claim') && (!user || (isRecipient && !isOwner));
+  const claimantActions = isRecipient && isClaimedByMe && ['pickup', 'complete'].some(allows);
   const now = Date.now();
   const closed = new Date(donation.expiryDate).getTime() <= now || new Date(donation.pickupWindow?.endTime).getTime() <= now;
   const allergens = donation.allergens || [];
@@ -357,20 +361,20 @@ const DonationDetail = () => {
               </Card>
             )}
 
-            {isClaimedByMe && expiredClaim && <Alert severity="info">The pickup window has closed. This donation can no longer be collected.</Alert>}
+            {isClaimedByMe && donation.status === 'expired' && <Alert severity="info">The pickup window has closed. This donation can no longer be collected.</Alert>}
             {/* 5. Control buttons actions (BUG-13) */}
-            {((!user && donation.status === 'available') || (isOwner && ['available', 'claimed', 'expired', 'cancelled'].includes(donation.status)) || (isRecipient && !isOwner && donation.status === 'available') || (isClaimedByMe && ['claimed', 'picked-up'].includes(donation.status))) && (
+            {(ownerActions || canClaim || claimantActions) && (
               <Card sx={{ border: '1px solid #e2e8f0', bgcolor: 'white', borderRadius: 3 }}>
                 <CardContent sx={{ p: 3 }}>
                   <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 2, letterSpacing: '-0.3px' }}>
                     Actions
                   </Typography>
                   <Stack spacing={1.5}>
-                    {isOwner && donation.status === 'available' && <Button onClick={() => navigate(`/donations/${id}/edit`)}>Edit donation</Button>}
-                    {isOwner && (['available', 'claimed'].includes(donation.status) || expiredClaim) && <Button color="error" disabled={actionLoading} onClick={() => { if (window.confirm('Cancel this donation?')) handleAction('cancelled', cancelDonation); }}>Cancel donation</Button>}
-                    {isOwner && (['available', 'cancelled'].includes(donation.status) || (donation.status === 'expired' && !hasClaim)) && <Button color="error" disabled={actionLoading} onClick={async () => { if (!window.confirm('Delete this listing?')) return; setActionLoading(true); const current = scope.current; const result = await deleteDonation(id); if (scope.current !== current) return; if (result.success) navigate('/dashboard'); else setError(result.error); setActionLoading(false); }}>Delete listing</Button>}
-                    {isClaimedByMe && donation.status === 'claimed' && <Typography variant="body2" color="text.secondary">Confirm pickup during the scheduled window. Contact your donor if arrangements change.</Typography>}
-                    {!user && donation.status === 'available' && (
+                    {isOwner && allows('edit') && <Button onClick={() => navigate(`/donations/${id}/edit`)}>Edit donation</Button>}
+                    {isOwner && allows('cancel') && <Button color="error" disabled={actionLoading} onClick={() => { if (window.confirm('Cancel this donation?')) handleAction('cancelled', cancelDonation); }}>Cancel donation</Button>}
+                    {isOwner && allows('delete') && <Button color="error" disabled={actionLoading} onClick={async () => { if (!window.confirm('Delete this listing?')) return; setActionLoading(true); const current = scope.current; const result = await deleteDonation(id); if (scope.current !== current) return; if (result.success) navigate('/dashboard'); else setError(result.error); setActionLoading(false); }}>Delete listing</Button>}
+                    {isClaimedByMe && allows('pickup') && <Typography variant="body2" color="text.secondary">Confirm pickup during the scheduled window. Contact your donor if arrangements change.</Typography>}
+                    {!user && canClaim && (
                       <Button
                         variant="contained"
                         color="primary"
@@ -381,7 +385,7 @@ const DonationDetail = () => {
                         Login to Claim
                       </Button>
                     )}
-                    {user && isRecipient && !isOwner && donation.status === 'available' && (
+                    {user && isRecipient && !isOwner && allows('edit') && (
                       <Button
                         variant="contained"
                         color="primary"
@@ -394,7 +398,7 @@ const DonationDetail = () => {
                         {actionLoading ? 'Processing...' : 'Claim Listing'}
                       </Button>
                     )}
-                    {user && isRecipient && isClaimedByMe && donation.status === 'claimed' && (
+                    {user && isRecipient && isClaimedByMe && allows('pickup') && (
                       <Button
                         variant="contained"
                         color="info"
@@ -407,7 +411,7 @@ const DonationDetail = () => {
                         {actionLoading ? 'Processing...' : 'Mark Picked Up'}
                       </Button>
                     )}
-                    {user && isRecipient && isClaimedByMe && donation.status === 'picked-up' && (
+                    {user && isRecipient && isClaimedByMe && allows('complete') && (
                       <Button
                         variant="contained"
                         color="success"

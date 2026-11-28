@@ -1,105 +1,23 @@
-const express = require('express');
-const User = require('../models/User');
-const Donation = require('../models/Donation');
-const { authenticateToken, requireAdmin } = require('../middleware/auth');
-const { sendPickupReminder } = require('../services/emailService');
-const { sendPickupReminderSMS } = require('../services/smsService');
-const { notify, emitLifecycle } = require('../services/notificationService');
-const audit = require('../services/securityAudit');
-const { disconnectUser } = require('../services/sessions');
-const { openWindow } = require('../utils/donationStatus');
+const User = require('../../models/User');
+const Donation = require('../../models/Donation');
+const { sendPickupReminder } = require('../../services/emailService');
+const { sendPickupReminderSMS } = require('../../services/smsService');
+const { mutateWithInbox, emitLifecycle } = require('../notifications/delivery');
+const audit = require('../../services/securityAudit');
+const { disconnectUser } = require('../../services/sessions');
+const { openWindow } = require('../../utils/donationStatus');
 
-const { listValidation, applyStatus, escapeRegex, validId } = require('../middleware/validation');
-const router = express.Router();
+const { applyStatus } = require('../../utils/donationStatus');
+const { escapeRegex } = require('../../utils/query');
+const { HttpError, sendError } = require('../../utils/httpError');
+const { platformStats } = require('./stats');
 
-// Apply admin middleware to all routes
-router.use(authenticateToken, requireAdmin);
+const stats = async (req, res) => {
+  try { res.json(await platformStats()); }
+  catch (error) { sendError(res, error, 'Failed to get statistics'); }
+};
 
-router.param('id', validId);
-
-// Get platform statistics
-router.get('/stats', async (req, res) => {
-  try {
-    const [
-      totalUsers,
-      totalDonations,
-      activeDonations,
-      completedDonations,
-      totalDonors,
-      totalRecipients,
-      recentDonations,
-      recentUsers,
-      activeUsers
-    ] = await Promise.all([
-      User.countDocuments(),
-      Donation.countDocuments(),
-      Donation.countDocuments({ status: 'available', expiryDate: { $gt: new Date() }, 'pickupWindow.endTime': { $gt: new Date() } }),
-      Donation.countDocuments({ status: 'completed' }),
-      User.countDocuments({ role: 'donor' }),
-      User.countDocuments({ role: 'recipient' }),
-      Donation.find().sort({ createdAt: -1 }).limit(5).populate('donor', 'profile.firstName profile.lastName'),
-      User.find().sort({ createdAt: -1 }).limit(5).select('profile.firstName profile.lastName role createdAt'),
-      User.countDocuments({ isActive: true })
-    ]);
-
-    // Calculate completion rate
-    const completionRate = totalDonations > 0 ? (completedDonations / totalDonations * 100).toFixed(1) : 0;
-
-    // Get monthly stats for the last 6 months
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-
-    const monthlyStats = await Donation.aggregate([
-      {
-        $match: {
-          createdAt: { $gte: sixMonthsAgo }
-        }
-      },
-      {
-        $group: {
-          _id: {
-            year: { $year: '$createdAt' },
-            month: { $month: '$createdAt' }
-          },
-          count: { $sum: 1 },
-          completed: {
-            $sum: {
-              $cond: [{ $eq: ['$status', 'completed'] }, 1, 0]
-            }
-          }
-        }
-      },
-      {
-        $sort: { '_id.year': 1, '_id.month': 1 }
-      }
-    ]);
-
-    res.json({
-      overview: {
-        totalUsers,
-        activeUsers,
-        totalDonations,
-        activeDonations,
-        completedDonations,
-        totalDonors,
-        totalRecipients,
-        completionRate: parseFloat(completionRate)
-      },
-      recentActivity: {
-        donations: recentDonations,
-        users: recentUsers
-      },
-      monthlyStats
-    });
-
-  } catch (error) {
-    console.error('Get stats error:', error.name);
-    res.status(500).json({ message: 'Failed to get statistics' });
-  }
-});
-
-// Get all users with pagination and filters
-router.get('/users', listValidation, async (req, res) => {
+const users = async (req, res) => {
   try {
     const { page = 1, limit = 20, role, isActive, search } = req.query;
 
@@ -133,13 +51,11 @@ router.get('/users', listValidation, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get users error:', error.name);
-    res.status(500).json({ message: 'Failed to get users' });
+    sendError(res, error, 'Failed to get users');
   }
-});
+};
 
-// Get user details
-router.get('/users/:id', async (req, res) => {
+const user = async (req, res) => {
   try {
     const user = await User.findById(req.params.id).select('-password -refreshToken');
 
@@ -164,13 +80,11 @@ router.get('/users/:id', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get user details error:', error.name);
-    res.status(500).json({ message: 'Failed to get user details' });
+    sendError(res, error, 'Failed to get user details');
   }
-});
+};
 
-// Update user status (activate/deactivate)
-router.patch('/users/:id/status', async (req, res) => {
+const updateUserStatus = async (req, res) => {
   try {
     const { isActive } = req.body;
 
@@ -199,13 +113,11 @@ router.patch('/users/:id/status', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Update user status error:', error.name);
-    res.status(500).json({ message: 'Failed to update user status' });
+    sendError(res, error, 'Failed to update user status');
   }
-});
+};
 
-// Get all donations with admin filters
-router.get('/donations', listValidation, async (req, res) => {
+const donations = async (req, res) => {
   try {
     const { 
       page = 1, 
@@ -257,13 +169,11 @@ router.get('/donations', listValidation, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get admin donations error:', error.name);
-    res.status(500).json({ message: 'Failed to get donations' });
+    sendError(res, error, 'Failed to get donations');
   }
-});
+};
 
-// Get donation details
-router.get('/donations/:id', async (req, res) => {
+const donation = async (req, res) => {
   try {
     const donation = await Donation.findById(req.params.id)
       .populate('donor', 'profile.firstName profile.lastName profile.organization email profile.phone')
@@ -276,37 +186,38 @@ router.get('/donations/:id', async (req, res) => {
     res.json({ donation });
 
   } catch (error) {
-    console.error('Get donation details error:', error.name);
-    res.status(500).json({ message: 'Failed to get donation details' });
+    sendError(res, error, 'Failed to get donation details');
   }
-});
+};
 
-// Delete donation (admin override) — uses findByIdAndDelete (Mongoose 7 compat)
-router.delete('/donations/:id', async (req, res) => {
+const removeDonation = async (req, res) => {
   try {
-    const donation = await Donation.findByIdAndDelete(req.params.id);
-
-    if (!donation) {
-      return res.status(404).json({ message: 'Donation not found' });
-    }
-
-    await notify(req, [donation.donor, donation.claimedBy?.recipient], 'Listing removed', `“${donation.title}” was removed by an administrator.`);
-    emitLifecycle(req, 'donation-removed', donation);
+    const io = req.app.get('io');
+    const donation = await mutateWithInbox(io, req.id, async session => {
+      const result = await Donation.findOneAndDelete({ _id: req.params.id }, { session });
+      if (!result) throw new HttpError(404, 'Donation not found');
+      return {
+        result,
+        notification: {
+          users: [result.donor, result.claimedBy?.recipient],
+          title: 'Listing removed',
+          message: `“${result.title}” was removed by an administrator.`
+        }
+      };
+    });
+    emitLifecycle(io, 'donation-removed', donation, req.id);
     audit(req, 'donation_removal', 'success', { target: donation._id });
 
     res.json({ message: 'Donation deleted successfully' });
 
   } catch (error) {
-    console.error('Delete donation error:', error.name);
-    res.status(500).json({ message: 'Failed to delete donation' });
+    sendError(res, error, 'Failed to delete donation');
   }
-});
+};
 
-// Do not report sends for a notification campaign that is not implemented.
-router.post('/reminders/inactive-users', (req, res) => res.status(501).json({ message: 'Inactive-user email campaigns are not configured' }));
+const inactiveReminders = (req, res) => res.status(501).json({ message: 'Inactive-user email campaigns are not configured' });
 
-// Send pickup reminders (BUG-12)
-router.post('/reminders/pickup', async (req, res) => {
+const pickupReminders = async (req, res) => {
   try {
     const today = new Date();
     const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
@@ -318,7 +229,7 @@ router.post('/reminders/pickup', async (req, res) => {
         $gte: today,
         $lte: tomorrow
       }
-    }).populate('claimedBy.recipient', 'email profile preferences isActive');
+    }).populate('claimedBy.recipient', 'email profile.firstName profile.phone preferences.emailNotifications preferences.smsNotifications isActive');
 
     let dispatched = 0;
     const channels = { email: { accepted: 0, notAccepted: 0 }, sms: { accepted: 0, notAccepted: 0 } };
@@ -347,9 +258,8 @@ router.post('/reminders/pickup', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Send pickup reminders error:', error.name);
-    res.status(500).json({ message: 'Failed to send pickup reminders' });
+    sendError(res, error, 'Failed to send pickup reminders');
   }
-});
+};
 
-module.exports = router;
+module.exports = { stats, users, user, updateUserStatus, donations, donation, removeDonation, inactiveReminders, pickupReminders };

@@ -11,5 +11,9 @@ test('provider failures are contained and do not reject shutdown', async () => {
   const log = jest.spyOn(console, 'error').mockImplementation(() => {});
   schedule(() => Promise.reject(new Error('Provider unavailable')));
   await expect(drain()).resolves.toBeUndefined();
-  expect(log).toHaveBeenCalledWith('Background notification failed:', 'Error'); log.mockRestore();
+  expect(log).toHaveBeenCalledTimes(1);
+  const [entry] = log.mock.calls[0];
+  expect(JSON.parse(entry)).toMatchObject({ level: 'error', event: 'background_notification_failed', error: 'Error' });
+  expect(entry).not.toContain('Provider unavailable');
+  log.mockRestore();
 });

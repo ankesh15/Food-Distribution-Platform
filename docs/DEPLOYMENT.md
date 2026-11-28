@@ -47,6 +47,8 @@ Backend tests start a new disposable MongoDB instance on a local port, initializ
 
 TypeScript checks cover the migrated client modules and the shared donation-status contract. Jest runs the backend suite and Vitest runs the frontend suite. The GitHub Actions workflow also builds the container. See the [modernization report](v2/04_TECHNOLOGY_MODERNIZATION.md) for the verified toolchain, browser compatibility and remaining developer dependency advisories.
 
+The backend suite also starts a disposable MongoDB replica set for transaction tests. The [HTTP API specification](api/openapi.yaml) covers the mounted route methods, authentication and response contracts. Use the [database rollout procedure](v2/05_DATABASE_DESIGN.md#rollout-and-rollback) to verify the two new indexes and review legacy records on an isolated restore.
+
 ## Production
 
 Required settings:
@@ -63,6 +65,8 @@ Required settings:
 - `TRUST_PROXY_HOPS` only when the number of trusted reverse proxies is known. Leaving it unset is safer than trusting arbitrary forwarded IPs. The in-memory rate limiter is per process; a shared limiter is needed for horizontally scaled deployments.
 
 Serve the app behind a TLS reverse proxy that supports WebSocket upgrades and passes the browser Origin header intact. Socket.IO uses WebSocket transport only. Set trusted proxy hops for HTTP rate limiting. `/api/health` returns 200 only with a connected database, otherwise 503; `/api/live` checks the process. Allow SIGTERM enough time for the ten-second shutdown window.
+
+Use a MongoDB replica set where donation, request and moderation writes must commit with their inbox notifications. Standalone deployments keep their previous best-effort inbox behavior. Structured API logs use `X-Request-Id` for correlation. Send logs to an access-controlled sink and define retention for security events.
 
 ```bash
 npm ci

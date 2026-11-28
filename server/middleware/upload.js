@@ -4,12 +4,13 @@ const fs = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
 const sharp = require('sharp');
 const UploadAsset = require('../models/UploadAsset');
+const { HttpError } = require('../utils/httpError');
 
 const uploadDir = path.resolve(process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads'));
 const maxBytes = 5 * 1024 * 1024;
 const allowed = { 'image/jpeg': ['jpeg', 'jpg'], 'image/png': ['png', 'png'], 'image/webp': ['webp', 'webp'], 'image/gif': ['gif', 'gif'] };
 const filenamePattern = /^donation-[a-f\d-]{1,90}\.(png|jpg|webp|gif)$/;
-const invalid = message => Object.assign(new Error(message), { status: 400 });
+const invalid = message => new HttpError(400, message);
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: maxBytes, files: 1, fields: 0, parts: 1 },

@@ -1,6 +1,6 @@
 const { query, validationResult } = require('express-validator');
 const mongoose = require('mongoose');
-const { statuses, applyStatus } = require('../utils/donationStatus');
+const { statuses } = require('../utils/donationStatus');
 const foodTypes = ['fresh', 'canned', 'frozen', 'baked', 'dairy', 'produce', 'meat', 'pantry', 'other'];
 const validate = (req, res, next) => {
   const errors = validationResult(req);
@@ -25,13 +25,6 @@ const listValidation = [
   query().custom(value => (value.latitude === undefined) === (value.longitude === undefined)).withMessage('Provide both latitude and longitude'),
   validate
 ];
-const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const validId = (req, res, next, id) => /^[a-f\d]{24}$/i.test(id) && mongoose.isValidObjectId(id)
   ? next() : res.status(400).json({ message: 'Invalid ID format' });
-const handleError = (res, error, fallback) => {
-  if (error.name === 'ValidationError' || error.name === 'CastError') return res.status(400).json({ message: 'Invalid input', errors: Object.values(error.errors || {}).map(e => ({ msg: e.name === 'CastError' ? 'Invalid field type' : 'Invalid field value', path: e.path })) });
-  if (error.name === 'VersionError') return res.status(409).json({ message: 'This record changed. Refresh and try again.' });
-  console.error(fallback, error.name);
-  return res.status(500).json({ message: fallback });
-};
-module.exports = { applyStatus, validate, listValidation, escapeRegex, validId, handleError, statuses, foodTypes };
+module.exports = { validate, listValidation, validId };

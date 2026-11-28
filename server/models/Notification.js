@@ -9,5 +9,6 @@ const schema = new mongoose.Schema({
   read: { type: Boolean, default: false }
 }, { timestamps: true });
 schema.index({ user: 1, createdAt: -1 });
+schema.index({ user: 1, createdAt: -1, _id: -1 });
 schema.index({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
 module.exports = mongoose.model('Notification', schema);

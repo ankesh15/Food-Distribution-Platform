@@ -23,6 +23,16 @@ See [Phase 2 functional fixes](02_FUNCTIONAL_FIXES.md) for reproduction, verific
 
 See the [Phase 4 modernization report](04_TECHNOLOGY_MODERNIZATION.md) for tooling decisions, verification and remaining deployment work.
 
+## Phase 5 status
+
+| Status | Issue IDs | Outcome |
+| --- | --- | --- |
+| Domain and lifecycle refactor verified | AUD-01, AUD-17 | Donation transition predicates, business services and API routing are separated. Legacy expired claims keep their claimant history until owner cancellation. |
+| Transactional inbox delivery on a replica set | AUD-08, AUD-12 | Donation, request and moderation changes commit with inbox records on transaction-capable MongoDB. Provider retries, moderation history retention and cross-process reliability remain open. |
+| Index and query changes measured locally | AUD-04, AUD-16 | The inbox and request page indexes improved execution statistics on fixtures. Verify staging plans and privacy-preserving coarse discovery at scale. |
+
+See the [Phase 5 architecture report](05_ARCHITECTURE.md) and [database design](05_DATABASE_DESIGN.md).
+
 ## P0 · Before public launch
 
 | Order | Work | Issue IDs | Exit criteria and dependencies |

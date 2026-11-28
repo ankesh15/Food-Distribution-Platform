@@ -102,6 +102,7 @@ const donationSchema = new mongoose.Schema({
   status: {
     type: String,
     enum: statuses,
+    required: true,
     default: 'available'
   },
   claimedBy: {
@@ -119,19 +120,14 @@ const donationSchema = new mongoose.Schema({
       type: Date
     }
   },
-  images: [{
-    url: {
-      type: String
-    },
-    caption: {
-      type: String,
-      trim: true
-    }
-  }],
-  tags: [{
-    type: String,
-    trim: true
-  }],
+  images: {
+    type: [{ url: String, caption: { type: String, trim: true } }],
+    validate: { validator: value => !value || value.length <= 5 }
+  },
+  tags: {
+    type: [{ type: String, trim: true, maxlength: 40 }],
+    validate: { validator: value => !value || value.length <= 10 }
+  },
   isUrgent: {
     type: Boolean,
     default: false
@@ -175,32 +171,6 @@ donationSchema.virtual('distance').get(function() {
   return this._distance;
 });
 
-// Method to check if donation is still available
-donationSchema.methods.isAvailable = function() {
-  const now = new Date();
-  return this.status === 'available' && 
-         this.pickupWindow.endTime > now && 
-         this.expiryDate > now;
-};
-
-// Method to check if donation is expired
-donationSchema.methods.isExpired = function() {
-  const now = new Date();
-  return this.expiryDate <= now;
-};
-
-// Method to get pickup window status
-donationSchema.methods.getPickupWindowStatus = function() {
-  const now = new Date();
-  if (now < this.pickupWindow.startTime) {
-    return 'upcoming';
-  } else if (now >= this.pickupWindow.startTime && now < this.pickupWindow.endTime) {
-    return 'active';
-  } else {
-    return 'expired';
-  }
-};
-
 // Cross-field rules also protect non-HTTP writes and complete-document validation before atomic edits.
 donationSchema.pre('validate', function(next) {
   const start = this.pickupWindow?.startTime;
@@ -212,6 +182,9 @@ donationSchema.pre('validate', function(next) {
   const coords = this.location?.coordinates?.coordinates;
   if (coords == null) this.set('location.coordinates.coordinates', [0, 0]);
   else if (coords.length !== 2 || !coords.every(Number.isFinite) || Math.abs(coords[0]) > 180 || Math.abs(coords[1]) > 90) this.invalidate('location.coordinates', 'Invalid coordinates');
+  if (['claimed', 'picked-up', 'completed'].includes(this.status) && !this.claimedBy?.recipient) {
+    this.invalidate('claimedBy.recipient', 'Reserved and collected donations require a claimant');
+  }
   const allergens = this.allergens || [];
   if (allergens.includes('none') && allergens.length > 1) this.invalidate('allergens', 'None cannot be combined with any named allergen');
   else if (new Set(allergens).size !== allergens.length) this.invalidate('allergens', 'List each allergen only once');
@@ -220,7 +193,7 @@ donationSchema.pre('validate', function(next) {
 
 // Pre-save middleware to update status based on dates
 donationSchema.pre('save', function(next) {
-  if (this.isExpired() && this.status === 'available') {
+  if (this.status === 'available' && effectiveStatus(this) === 'expired') {
     this.status = 'expired';
   }
   next();

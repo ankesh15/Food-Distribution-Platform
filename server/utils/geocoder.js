@@ -1,3 +1,4 @@
+const { writeLog, errorName } = require('./logger');
 const NodeGeocoder = require('node-geocoder');
 
 // Initialize geocoder
@@ -28,7 +29,7 @@ const geocodeAddress = async (address) => {
 
     throw new Error('No geocoding results found');
   } catch (error) {
-    console.error('Geocoding error:', error.name);
+    writeLog('error', 'geocoding_failed', { error: errorName(error) });
     throw new Error('Failed to geocode address');
   }
 };
@@ -61,7 +62,7 @@ const reverseGeocode = async (latitude, longitude) => {
 
     throw new Error('No reverse geocoding results found');
   } catch (error) {
-    console.error('Reverse geocoding error:', error.name);
+    writeLog('error', 'reverse_geocoding_failed', { error: errorName(error) });
     throw new Error('Failed to reverse geocode coordinates');
   }
 };

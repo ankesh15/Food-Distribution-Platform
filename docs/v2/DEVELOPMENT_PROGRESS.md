@@ -86,3 +86,20 @@ This report records completed phases in chronological order. See the [repository
 | Remaining issues and blockers | Hosted CI and real staging ingress and provider delivery remain unverified. Track the Jest and ESLint development tooling and Vite's large-chunk warning. |
 | Manual verification steps | Run the [Phase 4 staging checks](04_TECHNOLOGY_MODERNIZATION.md#environment-rollout-and-open-work) with the intended deployment origins and browser targets, then verify Phase 3 operational requirements. |
 | Recommended next phase | Staging and deployment readiness, including external providers and recovery, after authorization. |
+
+## 2026-11-28 · Phase 5 backend architecture and database design
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | Mixed route and business logic, duplicate donation transitions, incompatible deletion behavior for legacy expired claims, blocking sorts on common list routes, and inbox writes that could fail after the workflow committed. |
+| Changes implemented | Grouped six domain routers, centralized the donation lifecycle and safe error mapping, added transaction-backed inbox writes where supported, improved list and aggregate queries, added structured logging and coordinated shutdown, and documented the existing API. |
+| Files created, modified or removed | Added the [architecture report](05_ARCHITECTURE.md), [database design](05_DATABASE_DESIGN.md), [OpenAPI document](../api/openapi.yaml), domain modules, query and logging helpers, shared action rules, tests and database tools. Replaced six monolithic route files and the former notification service. Updated the models, deployment guide and backlog. |
+| Reasons for important changes | Preserve the MERN modular monolith and direct pickup. Keep authorization, conditional state changes and notification persistence together. Add indexes supported by measured query plans. |
+| Security implications | Retained role and ownership checks, limited private request contact hydration to permitted records, sanitized operational logs and preserved request ID and security audit correlation. |
+| Database migration requirements | No data rewrite. Two compound indexes are added through model initialization. Review legacy rows with the read-only inventory and rehearse index build and rollback in staging. |
+| Environment configuration changes | No required application settings added. The audit tool requires an explicitly selected read-only URI and database name. Existing standalone MongoDB remains supported with best-effort inbox writes. |
+| Commands executed | Full test suites, server syntax, lint, types, formatting, production frontend build, explain benchmark, OpenAPI schema and route checks, and Git whitespace checks. See [results](05_ARCHITECTURE.md#verification-and-follow-up). |
+| Actual test results | 99 backend tests across eight suites and 32 frontend tests across six suites passed. The backend included real local MongoDB standalone and replica-set coverage. Build and docs checks passed. |
+| Remaining issues and blockers | Production data and plans, sharded topology, hosted staging and live providers remain unverified. Durable provider retries and shared multi-instance state remain open. |
+| Manual verification steps | Follow the [staging workflow checks](05_ARCHITECTURE.md#verification-and-follow-up) and [database rollout and rollback procedure](05_DATABASE_DESIGN.md#rollout-and-rollback). |
+| Recommended next phase | Deployment readiness and durable provider delivery after authorization. |

@@ -1,0 +1,3272 @@
+openapi: 3.1.1
+info:
+  title: FoodShare HTTP API
+  version: 1.0.0
+  description: Existing MERN API. Success responses retain resource-specific JSON. Errors normally use a message
+    and optional validation errors. Authorization considers account role and resource ownership. JSON request
+    bodies are subject to a 256 KiB limit. Password limits apply to UTF-8 bytes.
+servers:
+- url: /
+paths:
+  /api/health:
+    get:
+      operationId: checkReadiness
+      tags:
+      - Health
+      summary: Check database readiness
+      security: []
+      responses:
+        '200':
+          description: Check database readiness
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: OK
+                database: connected
+                timestamp: '2030-02-10T11:00:00Z'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          description: Database unavailable or server draining
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: degraded
+                database: unavailable
+                timestamp: '2030-02-10T11:00:00Z'
+  /api/live:
+    get:
+      operationId: checkLiveness
+      tags:
+      - Live
+      summary: Check process liveness
+      security: []
+      responses:
+        '200':
+          description: Check process liveness
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: OK
+                required:
+                - status
+              example:
+                status: OK
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/stats/public:
+    get:
+      operationId: getPublicStats
+      tags:
+      - Stats
+      summary: Get public platform statistics
+      security: []
+      responses:
+        '200':
+          description: Get public platform statistics
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicStats'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/register:
+    post:
+      operationId: register
+      tags:
+      - Auth
+      summary: Request registration and email verification
+      description: Registration replies generically for existing accounts. Public registration accepts donor and
+        recipient.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registration'
+            example:
+              email: member@example.invalid
+              password: sample-password-only
+              role: donor
+              firstName: Alex
+              lastName: Sample
+      responses:
+        '202':
+          description: Request registration and email verification
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+              example:
+                message: If verification is needed, a link will be sent to that address.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/login:
+    post:
+      operationId: login
+      tags:
+      - Auth
+      summary: Sign in and establish a device session
+      description: Accounts must be verified and active. Administrators also provide a six-digit authenticator
+        code.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+            example:
+              email: member@example.invalid
+              password: sample-password-only
+      responses:
+        '200':
+          description: Sign in and establish a device session
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Set-Cookie:
+              schema:
+                type: string
+              description: Sets or clears the browser-managed refresh cookie.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+              example:
+                sessionId: 65a000000000000000000001
+                accessToken: ACCESS_TOKEN_PLACEHOLDER
+                user:
+                  _id: 65a000000000000000000002
+                  email: member@example.invalid
+                  role: donor
+                  isActive: true
+                  isVerified: true
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/refresh:
+    post:
+      operationId: refreshSession
+      tags:
+      - Auth
+      summary: Rotate the device refresh token
+      description: A brief rotation collision returns 409. The browser can retry using its newest cookie.
+      security:
+      - refreshCookie: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Rotate the device refresh token
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Set-Cookie:
+              schema:
+                type: string
+              description: Sets or clears the browser-managed refresh cookie.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/logout:
+    post:
+      operationId: logout
+      tags:
+      - Auth
+      summary: Sign out the current device
+      description: The server uses the refresh cookie when present. The operation is idempotent after logout.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      - $ref: '#/components/parameters/SessionId'
+      responses:
+        '204':
+          description: Sign out the current device
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Set-Cookie:
+              schema:
+                type: string
+              description: Sets or clears the browser-managed refresh cookie.
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/logout-all:
+    post:
+      operationId: logoutAll
+      tags:
+      - Auth
+      summary: Revoke all devices for the account
+      security:
+      - bearerAuth: []
+        csrfHeader: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      responses:
+        '204':
+          description: Revoke all devices for the account
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Set-Cookie:
+              schema:
+                type: string
+              description: Sets or clears the browser-managed refresh cookie.
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/sessions:
+    get:
+      operationId: listSessions
+      tags:
+      - Auth
+      summary: List the account’s active devices
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      responses:
+        '200':
+          description: List the account’s active devices
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeviceSession'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/sessions/{id}:
+    delete:
+      operationId: revokeSession
+      tags:
+      - Auth
+      summary: Revoke an owned device session
+      security:
+      - bearerAuth: []
+        csrfHeader: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Origin'
+      responses:
+        '204':
+          description: Revoke an owned device session
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Set-Cookie:
+              schema:
+                type: string
+              description: Sets or clears the browser-managed refresh cookie.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/resend-verification:
+    post:
+      operationId: resendVerification
+      tags:
+      - Auth
+      summary: Request another verification link
+      description: The response has the same shape for known and unknown addresses.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailInput'
+            example:
+              email: member@example.invalid
+      responses:
+        '202':
+          description: Request another verification link
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      tags:
+      - Auth
+      summary: Request a password reset link
+      description: The response has the same shape for known and unknown addresses.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailInput'
+            example:
+              email: member@example.invalid
+      responses:
+        '202':
+          description: Request a password reset link
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/verify-email:
+    post:
+      operationId: verifyEmail
+      tags:
+      - Auth
+      summary: Verify email and choose a password
+      description: Use a single-use credential issued by email. Invalid, expired or consumed credentials return
+        400.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountLinkInput'
+      responses:
+        '200':
+          description: Verify email and choose a password
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/reset-password:
+    post:
+      operationId: resetPassword
+      tags:
+      - Auth
+      summary: Reset a password and revoke old sessions
+      description: Use a single-use credential issued by email. Invalid, expired or consumed credentials return
+        400.
+      security:
+      - csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountLinkInput'
+      responses:
+        '200':
+          description: Reset a password and revoke old sessions
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/me:
+    get:
+      operationId: getIdentity
+      tags:
+      - Auth
+      summary: Return the authenticated identity
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      responses:
+        '200':
+          description: Return the authenticated identity
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                  user:
+                    $ref: '#/components/schemas/Account'
+                required:
+                - valid
+                - user
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/verify:
+    post:
+      operationId: verifyIdentity
+      tags:
+      - Auth
+      summary: Verify the authenticated identity
+      security:
+      - bearerAuth: []
+        csrfHeader: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      responses:
+        '200':
+          description: Verify the authenticated identity
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                  user:
+                    $ref: '#/components/schemas/Account'
+                required:
+                - valid
+                - user
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/users/profile:
+    get:
+      operationId: getProfile
+      tags:
+      - Users
+      summary: Read your profile and preferences
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      responses:
+        '200':
+          description: Read your profile and preferences
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    put:
+      operationId: updateProfile
+      tags:
+      - Users
+      summary: Update your profile and preferences
+      description: Accepts the flat profile fields or a nested profile. Server-managed account fields are ignored.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                firstName:
+                  type: string
+                  maxLength: 100
+                lastName:
+                  type: string
+                  maxLength: 100
+                organization:
+                  type: string
+                  maxLength: 200
+                phone:
+                  type: string
+                  pattern: ^(|[+]?[1-9][0-9]{0,15})$
+                address:
+                  type: string
+                  maxLength: 200
+                profile:
+                  type: object
+                  properties:
+                    firstName:
+                      type: string
+                      maxLength: 100
+                    lastName:
+                      type: string
+                      maxLength: 100
+                    organization:
+                      type: string
+                      maxLength: 200
+                    phone:
+                      type: string
+                      pattern: ^(|[+]?[1-9][0-9]{0,15})$
+                    address:
+                      type: string
+                      maxLength: 200
+                    location:
+                      $ref: '#/components/schemas/Point'
+                preferences:
+                  type: object
+                  properties:
+                    emailNotifications:
+                      type: boolean
+                    smsNotifications:
+                      type: boolean
+                    shareNearby:
+                      type: boolean
+                    maxDistance:
+                      type: number
+                      minimum: 1
+                      maximum: 100
+            example:
+              profile:
+                firstName: Alex
+              preferences:
+                shareNearby: false
+      responses:
+        '200':
+          description: Update your profile and preferences
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/users/password:
+    put:
+      operationId: changePassword
+      tags:
+      - Users
+      summary: Change your password and revoke sessions
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currentPassword:
+                  type: string
+                  minLength: 1
+                  maxLength: 72
+                newPassword:
+                  type: string
+                  minLength: 8
+                  maxLength: 72
+              required:
+              - currentPassword
+              - newPassword
+      responses:
+        '200':
+          description: Change your password and revoke sessions
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/users/location:
+    put:
+      operationId: updateLocation
+      tags:
+      - Users
+      summary: Update your saved coordinates
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                latitude:
+                  type: number
+                  minimum: -90
+                  maximum: 90
+                longitude:
+                  type: number
+                  minimum: -180
+                  maximum: 180
+              required:
+              - latitude
+              - longitude
+            example:
+              latitude: 18.5
+              longitude: 73.9
+      responses:
+        '200':
+          description: Update your saved coordinates
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  location:
+                    $ref: '#/components/schemas/Point'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/users/nearby-recipients:
+    get:
+      operationId: nearbyRecipients
+      tags:
+      - Users
+      summary: Find opted-in recipients near a coarse point
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Latitude'
+      - $ref: '#/components/parameters/Longitude'
+      - $ref: '#/components/parameters/Radius'
+      responses:
+        '200':
+          description: Find opted-in recipients near a coarse point
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recipients:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PublicContact'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/users/donations:
+    get:
+      operationId: ownedDonations
+      tags:
+      - Users
+      summary: List your posted donations
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/Limit10'
+      - $ref: '#/components/parameters/DonationStatus'
+      responses:
+        '200':
+          description: List your posted donations
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationList'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/users/claimed-donations:
+    get:
+      operationId: claimedDonations
+      tags:
+      - Users
+      summary: List your claimed donations
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/Limit10'
+      - $ref: '#/components/parameters/DonationStatus'
+      responses:
+        '200':
+          description: List your claimed donations
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationList'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/users/pickups:
+    get:
+      operationId: listPickups
+      tags:
+      - Users
+      summary: List active pickups for the account or administrator
+      description: Regular accounts see only pickups they participate in.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/Limit20'
+      responses:
+        '200':
+          description: List active pickups for the account or administrator
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationList'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/users/summary:
+    get:
+      operationId: getSummary
+      tags:
+      - Users
+      summary: Summarize donation states, monthly activity and quantities
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      responses:
+        '200':
+          description: Summarize donation states, monthly activity and quantities
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSummary'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/donations:
+    get:
+      operationId: listDonations
+      tags:
+      - Donations
+      summary: Discover available and historical listings
+      description: Public output uses a coarse location and hides the claimant and private pickup information.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/Limit10'
+      - $ref: '#/components/parameters/DonationStatus'
+      - $ref: '#/components/parameters/FoodType'
+      - $ref: '#/components/parameters/SearchTerm'
+      - $ref: '#/components/parameters/DonationSort'
+      - $ref: '#/components/parameters/SortOrder'
+      - name: isUrgent
+        in: query
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      - $ref: '#/components/parameters/Latitude'
+      - $ref: '#/components/parameters/Longitude'
+      - $ref: '#/components/parameters/Radius'
+      responses:
+        '200':
+          description: Discover available and historical listings
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationList'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      operationId: createDonation
+      tags:
+      - Donations
+      summary: Create a donation
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DonationInput'
+            example:
+              title: Boxed apples
+              description: Ten apples packed for collection
+              foodType: produce
+              quantity:
+                amount: 10
+                unit: items
+              preparationDate: '2030-02-10T10:00:00Z'
+              expiryDate: '2030-02-10T16:00:00Z'
+              pickupWindow:
+                startTime: '2030-02-10T11:00:00Z'
+                endTime: '2030-02-10T14:00:00Z'
+              location:
+                address:
+                  street: 1 Example Road
+                  city: Pune
+                  state: MH
+                  zipCode: '411001'
+                  country: India
+      responses:
+        '201':
+          description: Create a donation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/donations/{id}:
+    get:
+      operationId: getDonation
+      tags:
+      - Donations
+      summary: Read listing details
+      description: The donor, claimant and administrators receive private pickup details. Anonymous or unrelated
+        callers receive the public view.
+      security:
+      - {}
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Read listing details
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    put:
+      operationId: editDonation
+      tags:
+      - Donations
+      summary: Update a donation owned by the caller
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DonationEdit'
+            example:
+              title: Apples ready for collection
+      responses:
+        '200':
+          description: Update a donation owned by the caller
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    delete:
+      operationId: deleteDonation
+      tags:
+      - Donations
+      summary: Delete an eligible listing owned by the caller
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Delete an eligible listing owned by the caller
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/donations/{id}/claim:
+    post:
+      operationId: claimDonation
+      tags:
+      - Donations
+      summary: Reserve an unclaimed donation owned by someone else
+      security:
+      - bearerAuth: []
+      x-roles:
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Reserve an unclaimed donation owned by someone else
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/donations/{id}/pickup:
+    post:
+      operationId: pickupDonation
+      tags:
+      - Donations
+      summary: Confirm direct pickup during the open collection window
+      security:
+      - bearerAuth: []
+      x-roles:
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Confirm direct pickup during the open collection window
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/donations/{id}/complete:
+    post:
+      operationId: completeDonation
+      tags:
+      - Donations
+      summary: Complete a picked-up donation as its claimant
+      security:
+      - bearerAuth: []
+      x-roles:
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Complete a picked-up donation as its claimant
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/donations/{id}/cancel:
+    post:
+      operationId: cancelDonation
+      tags:
+      - Donations
+      summary: Cancel an eligible donation as its owner
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Cancel an eligible donation as its owner
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/donations/upload:
+    post:
+      operationId: uploadDonationPhoto
+      tags:
+      - Donations
+      summary: Upload an owned listing image
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - admin
+      responses:
+        '200':
+          description: Upload an owned listing image
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                  message:
+                    type: string
+                required:
+                - url
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: One JPEG, PNG, WebP or GIF up to 5 MiB.
+              required:
+              - image
+  /uploads/{filename}:
+    get:
+      operationId: getPublishedImage
+      tags:
+      - Uploads
+      summary: Serve an image referenced by a donation
+      description: Only generated filenames referenced by a stored donation are served.
+      security: []
+      responses:
+        '200':
+          description: Serve an image referenced by a donation
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+            image/gif:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/Error404'
+      parameters:
+      - name: filename
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^donation-[a-f\d-]{1,90}\.(png|jpg|webp|gif)$
+  /api/requests:
+    get:
+      operationId: listFoodRequests
+      tags:
+      - Requests
+      summary: List community food requests
+      description: Precise collection details and contact phones are visible to participants and administrators.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/PageNumber'
+      - name: request
+        in: query
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+        description: Select a specific request.
+      responses:
+        '200':
+          description: List community food requests
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requests:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FoodRequest'
+                  total:
+                    type: integer
+                  totalPages:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      operationId: createFoodRequest
+      tags:
+      - Requests
+      summary: Create a community food request
+      security:
+      - bearerAuth: []
+      x-roles:
+      - recipient
+      - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestInput'
+            example:
+              title: Rice for community pantry
+              quantity: 2 boxes
+              location: 1 Example Road
+              publicArea: Pune
+      responses:
+        '201':
+          description: Create a community food request
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/requests/{id}/commit:
+    post:
+      operationId: commitFoodRequest
+      tags:
+      - Requests
+      summary: Commit supplies to an open request
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Commit supplies to an open request
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/requests/{id}/reopen:
+    post:
+      operationId: reopenFoodRequest
+      tags:
+      - Requests
+      summary: Reopen a committed request as an existing participant
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Reopen a committed request as an existing participant
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/requests/{id}/status:
+    patch:
+      operationId: setFoodRequestStatus
+      tags:
+      - Requests
+      summary: Mark your request filled or cancelled
+      security:
+      - bearerAuth: []
+      x-roles:
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - filled
+                  - cancelled
+              required:
+              - status
+            example:
+              status: filled
+      responses:
+        '200':
+          description: Mark your request filled or cancelled
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RequestResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/notifications:
+    get:
+      operationId: listNotifications
+      tags:
+      - Notifications
+      summary: List your inbox and count unread entries
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/PageNumber'
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 100
+      responses:
+        '200':
+          description: List your inbox and count unread entries
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  currentPage:
+                    type: integer
+                  totalPages:
+                    type: integer
+                  unreadCount:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/notifications/read-all:
+    patch:
+      operationId: readAllNotifications
+      tags:
+      - Notifications
+      summary: Mark your inbox as read
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      responses:
+        '200':
+          description: Mark your inbox as read
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/notifications/{id}/read:
+    patch:
+      operationId: readNotification
+      tags:
+      - Notifications
+      summary: Mark an owned notification as read
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Mark an owned notification as read
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notification:
+                    $ref: '#/components/schemas/Notification'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/notifications/{id}:
+    delete:
+      operationId: deleteNotification
+      tags:
+      - Notifications
+      summary: Delete your notification
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Delete your notification
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/stats:
+    get:
+      operationId: getAdminStats
+      tags:
+      - Admin
+      summary: Read administrator platform metrics
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      responses:
+        '200':
+          description: Read administrator platform metrics
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStats'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/users:
+    get:
+      operationId: listUsersForAdmin
+      tags:
+      - Admin
+      summary: List accounts for administrators
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/Limit20'
+      - name: role
+        in: query
+        schema:
+          type: string
+          enum:
+          - donor
+          - recipient
+          - admin
+      - name: isActive
+        in: query
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+      - $ref: '#/components/parameters/SearchTerm'
+      responses:
+        '200':
+          description: List accounts for administrators
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Page'
+                - type: object
+                  properties:
+                    users:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/users/{id}:
+    get:
+      operationId: getUserForAdmin
+      tags:
+      - Admin
+      summary: Read an account and its recent donations
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Read an account and its recent donations
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/Account'
+                  donations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Donation'
+                  claimedDonations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Donation'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/users/{id}/status:
+    patch:
+      operationId: updateUserStatus
+      tags:
+      - Admin
+      summary: Activate or deactivate a non-admin account
+      description: Administrator accounts require operator management.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                isActive:
+                  type: boolean
+              required:
+              - isActive
+            example:
+              isActive: false
+      responses:
+        '200':
+          description: Activate or deactivate a non-admin account
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/donations:
+    get:
+      operationId: listDonationsForAdmin
+      tags:
+      - Admin
+      summary: Search donations for moderation
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/PageNumber'
+      - $ref: '#/components/parameters/Limit20'
+      - $ref: '#/components/parameters/DonationStatus'
+      - $ref: '#/components/parameters/FoodType'
+      - $ref: '#/components/parameters/SearchTerm'
+      - $ref: '#/components/parameters/DonationSort'
+      - $ref: '#/components/parameters/SortOrder'
+      - name: donor
+        in: query
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      - name: recipient
+        in: query
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      - name: dateFrom
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: dateTo
+        in: query
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: Search donations for moderation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationList'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/donations/{id}:
+    get:
+      operationId: getDonationForAdmin
+      tags:
+      - Admin
+      summary: Read donation details for moderation
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Read donation details for moderation
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    delete:
+      operationId: removeDonationForAdmin
+      tags:
+      - Admin
+      summary: Remove a donation and notify its participants
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Remove a donation and notify its participants
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/reminders/inactive-users:
+    post:
+      operationId: remindInactiveUsers
+      tags:
+      - Admin
+      summary: Inactive-user campaigns are unavailable
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      responses:
+        '501':
+          description: Inactive-user campaigns are unavailable
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                message: Inactive-user email campaigns are not configured
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/reminders/pickup:
+    post:
+      operationId: sendPickupReminders
+      tags:
+      - Admin
+      summary: Send reminders for eligible upcoming pickups
+      description: Counts reflect provider acceptance. They do not represent guaranteed delivery.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      responses:
+        '200':
+          description: Send reminders for eligible upcoming pickups
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                    minimum: 0
+                  channels:
+                    type: object
+                    properties:
+                      email:
+                        type: object
+                        properties:
+                          accepted:
+                            type: integer
+                            minimum: 0
+                          notAccepted:
+                            type: integer
+                            minimum: 0
+                        required:
+                        - accepted
+                        - notAccepted
+                      sms:
+                        type: object
+                        properties:
+                          accepted:
+                            type: integer
+                            minimum: 0
+                          notAccepted:
+                            type: integer
+                            minimum: 0
+                        required:
+                        - accepted
+                        - notAccepted
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A short-lived access token from login or refresh.
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-FoodShare-CSRF
+      description: Set to 1 and send an approved Origin on authentication writes.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-foodshare-refresh
+      description: Browser-managed HttpOnly refresh cookie. Local HTTP development uses foodshare-refresh.
+  headers:
+    RequestId:
+      description: Server-generated request identifier on /api responses.
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ObjectId:
+      type: string
+      pattern: ^[0-9A-Fa-f]{24}$
+      examples:
+      - 65a000000000000000000001
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              msg:
+                type: string
+              path:
+                type: string
+            required:
+            - msg
+      required:
+      - message
+    Message:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+      - message
+    Success:
+      type: object
+      properties:
+        success:
+          const: true
+      required:
+      - success
+    Page:
+      type: object
+      properties:
+        currentPage:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - currentPage
+      - total
+      - totalPages
+    Point:
+      type: object
+      properties:
+        type:
+          type: string
+          const: Point
+        coordinates:
+          type: array
+          prefixItems:
+          - type: number
+            minimum: -180
+            maximum: 180
+          - type: number
+            minimum: -90
+            maximum: 90
+          minItems: 2
+          maxItems: 2
+    PublicContact:
+      type: object
+      properties:
+        _id:
+          $ref: '#/components/schemas/ObjectId'
+        email:
+          type: string
+          format: email
+          description: Returned on selected administrator endpoints.
+        profile:
+          type: object
+          properties:
+            firstName:
+              type: string
+              maxLength: 100
+            lastName:
+              type: string
+              maxLength: 100
+            organization:
+              type: string
+              maxLength: 200
+            phone:
+              type: string
+              pattern: ^(|[+]?[1-9][0-9]{0,15})$
+        role:
+          type: string
+          enum:
+          - donor
+          - recipient
+          - admin
+        createdAt:
+          type: string
+          format: date-time
+    Account:
+      type: object
+      properties:
+        _id:
+          $ref: '#/components/schemas/ObjectId'
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+          - donor
+          - recipient
+          - admin
+        profile:
+          type: object
+          properties:
+            firstName:
+              type: string
+              maxLength: 100
+            lastName:
+              type: string
+              maxLength: 100
+            organization:
+              type: string
+              maxLength: 200
+            phone:
+              type: string
+              pattern: ^(|[+]?[1-9][0-9]{0,15})$
+            address:
+              type: string
+              maxLength: 200
+            location:
+              $ref: '#/components/schemas/Point'
+        preferences:
+          type: object
+          properties:
+            emailNotifications:
+              type: boolean
+            smsNotifications:
+              type: boolean
+            shareNearby:
+              type: boolean
+            maxDistance:
+              type: number
+              minimum: 1
+              maximum: 100
+        isActive:
+          type: boolean
+        isVerified:
+          type: boolean
+        lastLogin:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - _id
+      - email
+      - role
+    UserResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/Account'
+        message:
+          type: string
+      required:
+      - user
+    SessionResponse:
+      type: object
+      properties:
+        sessionId:
+          $ref: '#/components/schemas/ObjectId'
+        accessToken:
+          type: string
+        user:
+          $ref: '#/components/schemas/Account'
+      required:
+      - sessionId
+      - accessToken
+      - user
+    DeviceSession:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/ObjectId'
+        label:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+      required:
+      - id
+      - createdAt
+      - expiresAt
+      - current
+    Credentials:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+        code:
+          type: string
+          pattern: ^\d{6}$
+          description: Required for administrator sign-in.
+      required:
+      - email
+      - password
+    Registration:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+        role:
+          type: string
+          enum:
+          - donor
+          - recipient
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        phone:
+          type: string
+          pattern: ^(|[+]?[1-9][0-9]{0,15})$
+        organization:
+          type: string
+          maxLength: 100
+        address:
+          type: string
+          maxLength: 200
+      required:
+      - email
+      - password
+      - role
+      - firstName
+      - lastName
+    EmailInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - email
+    AccountLinkInput:
+      type: object
+      properties:
+        token:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+      required:
+      - token
+      - password
+    DonationStatus:
+      type: string
+      enum:
+      - available
+      - claimed
+      - picked-up
+      - completed
+      - expired
+      - cancelled
+    DonationInput:
+      allOf:
+      - $ref: '#/components/schemas/DonationEdit'
+      - type: object
+        required:
+        - title
+        - description
+        - foodType
+        - quantity
+        - preparationDate
+        - expiryDate
+        - pickupWindow
+        - location
+    DonationEdit:
+      allOf:
+      - $ref: '#/components/schemas/DonationFields'
+      - type: object
+        properties:
+          location:
+            type: object
+            properties:
+              address:
+                type: object
+                properties:
+                  street:
+                    type: string
+                  city:
+                    type: string
+                  state:
+                    type: string
+                  zipCode:
+                    type: string
+                  country:
+                    type: string
+                required:
+                - street
+                - city
+                - state
+                - zipCode
+              coordinates:
+                $ref: '#/components/schemas/Point'
+              instructions:
+                type: string
+                maxLength: 200
+            required:
+            - address
+    Donation:
+      allOf:
+      - $ref: '#/components/schemas/DonationFields'
+      - type: object
+        properties:
+          _id:
+            $ref: '#/components/schemas/ObjectId'
+          status:
+            $ref: '#/components/schemas/DonationStatus'
+          donor:
+            oneOf:
+            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/PublicContact'
+            - type: 'null'
+          claimedBy:
+            type: object
+            properties:
+              recipient:
+                oneOf:
+                - $ref: '#/components/schemas/ObjectId'
+                - $ref: '#/components/schemas/PublicContact'
+                - type: 'null'
+              claimedAt:
+                type: string
+                format: date-time
+              pickupTime:
+                type: string
+                format: date-time
+              completedAt:
+                type: string
+                format: date-time
+          createdAt:
+            type: string
+            format: date-time
+          updatedAt:
+            type: string
+            format: date-time
+        required:
+        - _id
+        - title
+        - status
+    DonationResponse:
+      type: object
+      properties:
+        donation:
+          $ref: '#/components/schemas/Donation'
+        message:
+          type: string
+      required:
+      - donation
+    DonationList:
+      allOf:
+      - $ref: '#/components/schemas/Page'
+      - type: object
+        properties:
+          donations:
+            type: array
+            items:
+              $ref: '#/components/schemas/Donation'
+        required:
+        - donations
+    RequestInput:
+      allOf:
+      - $ref: '#/components/schemas/RequestFields'
+      - type: object
+        required:
+        - title
+        - quantity
+        - location
+    FoodRequest:
+      allOf:
+      - $ref: '#/components/schemas/RequestFields'
+      - type: object
+        properties:
+          _id:
+            $ref: '#/components/schemas/ObjectId'
+          recipient:
+            oneOf:
+            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/PublicContact'
+            - type: 'null'
+          committedBy:
+            oneOf:
+            - $ref: '#/components/schemas/ObjectId'
+            - $ref: '#/components/schemas/PublicContact'
+            - type: 'null'
+          status:
+            type: string
+            enum:
+            - open
+            - committed
+            - filled
+            - cancelled
+          createdAt:
+            type: string
+            format: date-time
+          updatedAt:
+            type: string
+            format: date-time
+        required:
+        - _id
+        - title
+        - quantity
+        - status
+    RequestResponse:
+      type: object
+      properties:
+        request:
+          $ref: '#/components/schemas/FoodRequest'
+      required:
+      - request
+    Notification:
+      type: object
+      properties:
+        _id:
+          $ref: '#/components/schemas/ObjectId'
+        user:
+          $ref: '#/components/schemas/ObjectId'
+        title:
+          type: string
+        message:
+          type: string
+        type:
+          type: string
+        read:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        donationId:
+          $ref: '#/components/schemas/ObjectId'
+        requestId:
+          $ref: '#/components/schemas/ObjectId'
+      required:
+      - _id
+      - title
+      - message
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - OK
+          - degraded
+        database:
+          type: string
+          enum:
+          - connected
+          - unavailable
+        timestamp:
+          type: string
+          format: date-time
+      required:
+      - status
+      - database
+      - timestamp
+    UserSummary:
+      type: object
+      properties:
+        scope:
+          type: string
+          enum:
+          - platform
+          - your account
+        states:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+        monthly:
+          type: array
+          items:
+            type: object
+            properties:
+              _id:
+                type: string
+                pattern: ^\d{4}-\d{2}$
+              count:
+                type: integer
+              completed:
+                type: integer
+        quantities:
+          type: array
+          items:
+            type: object
+            properties:
+              _id:
+                type: string
+              amount:
+                type: number
+    PublicStats:
+      type: object
+      properties:
+        totalDonors:
+          type: integer
+          minimum: 0
+        totalRecipients:
+          type: integer
+          minimum: 0
+        totalDonations:
+          type: integer
+          minimum: 0
+        completedDonations:
+          type: integer
+          minimum: 0
+        successRate:
+          type: integer
+          minimum: 0
+    AdminStats:
+      type: object
+      properties:
+        overview:
+          type: object
+          properties:
+            totalUsers:
+              type: integer
+              minimum: 0
+            activeUsers:
+              type: integer
+              minimum: 0
+            totalDonations:
+              type: integer
+              minimum: 0
+            activeDonations:
+              type: integer
+              minimum: 0
+            completedDonations:
+              type: integer
+              minimum: 0
+            totalDonors:
+              type: integer
+              minimum: 0
+            totalRecipients:
+              type: integer
+              minimum: 0
+            completionRate:
+              type: number
+              minimum: 0
+              maximum: 100
+        recentActivity:
+          type: object
+          properties:
+            donations:
+              type: array
+              items:
+                $ref: '#/components/schemas/Donation'
+            users:
+              type: array
+              items:
+                $ref: '#/components/schemas/PublicContact'
+        monthlyStats:
+          type: array
+          items:
+            type: object
+            properties:
+              _id:
+                type: object
+                properties:
+                  year:
+                    type: integer
+                  month:
+                    type: integer
+                    minimum: 1
+                    maximum: 12
+              count:
+                type: integer
+              completed:
+                type: integer
+    DonationFields:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        foodType:
+          type: string
+          enum:
+          - fresh
+          - canned
+          - frozen
+          - baked
+          - dairy
+          - produce
+          - meat
+          - pantry
+          - other
+        quantity:
+          type: object
+          properties:
+            amount:
+              type: number
+              minimum: 0.1
+            unit:
+              type: string
+              enum:
+              - pounds
+              - kilograms
+              - servings
+              - items
+              - boxes
+              - containers
+          required:
+          - amount
+          - unit
+        preparationDate:
+          type: string
+          format: date-time
+        expiryDate:
+          type: string
+          format: date-time
+        pickupWindow:
+          type: object
+          properties:
+            startTime:
+              type: string
+              format: date-time
+            endTime:
+              type: string
+              format: date-time
+          required:
+          - startTime
+          - endTime
+        location:
+          type: object
+          properties:
+            address:
+              type: object
+              properties:
+                street:
+                  type: string
+                city:
+                  type: string
+                state:
+                  type: string
+                zipCode:
+                  type: string
+                country:
+                  type: string
+            coordinates:
+              $ref: '#/components/schemas/Point'
+            instructions:
+              type: string
+              maxLength: 200
+          required:
+          - address
+        allergens:
+          type: array
+          items:
+            type: string
+            enum:
+            - nuts
+            - dairy
+            - gluten
+            - soy
+            - eggs
+            - wheat
+            - fish
+            - shellfish
+            - none
+          uniqueItems: true
+          description: An empty list means unknown. None must appear alone.
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              url:
+                type: string
+                description: A generated /uploads/ path already uploaded by the owner.
+              caption:
+                type: string
+            required:
+            - url
+          maxItems: 5
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 40
+          maxItems: 10
+        isUrgent:
+          type: boolean
+        specialInstructions:
+          type: string
+          maxLength: 300
+    RequestFields:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+        foodType:
+          type: string
+          enum:
+          - prepared
+          - fresh
+          - canned
+          - frozen
+          - baked
+          - dairy
+          - produce
+          - meat
+          - pantry
+          - other
+        quantity:
+          type: string
+          minLength: 1
+          maxLength: 80
+        location:
+          type: string
+          minLength: 1
+          maxLength: 200
+        publicArea:
+          type: string
+          maxLength: 100
+        urgency:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ObjectId'
+    Origin:
+      name: Origin
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uri
+      description: Exact frontend origin configured in CLIENT_URL.
+    SessionId:
+      name: X-FoodShare-Session
+      in: header
+      schema:
+        $ref: '#/components/schemas/ObjectId'
+      description: Optional expected device session ID for refresh and logout.
+    PageNumber:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 10000
+        default: 1
+    Limit10:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+    Limit20:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    DonationStatus:
+      name: status
+      in: query
+      schema:
+        $ref: '#/components/schemas/DonationStatus'
+    FoodType:
+      name: foodType
+      in: query
+      schema:
+        type: string
+        enum:
+        - fresh
+        - canned
+        - frozen
+        - baked
+        - dairy
+        - produce
+        - meat
+        - pantry
+        - other
+    SearchTerm:
+      name: search
+      in: query
+      schema:
+        type: string
+        maxLength: 100
+    DonationSort:
+      name: sortBy
+      in: query
+      schema:
+        type: string
+        enum:
+        - createdAt
+        - expiryDate
+        - pickupWindow.startTime
+        - title
+        - isUrgent
+        default: createdAt
+    SortOrder:
+      name: sortOrder
+      in: query
+      schema:
+        type: string
+        enum:
+        - asc
+        - desc
+        default: desc
+    Latitude:
+      name: latitude
+      in: query
+      schema:
+        type: number
+        minimum: -90
+        maximum: 90
+      description: Supply both latitude and longitude. Search uses public coarse coordinates.
+    Longitude:
+      name: longitude
+      in: query
+      schema:
+        type: number
+        minimum: -180
+        maximum: 180
+    Radius:
+      name: maxDistance
+      in: query
+      schema:
+        type: number
+        minimum: 0.1
+        maximum: 100
+        default: 50
+      description: Radius in miles.
+  responses:
+    Error400:
+      description: Invalid request or field validation failed
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Invalid input
+    Error401:
+      description: Authentication required or credentials invalid
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Sign-in required
+    Error403:
+      description: Origin, CSRF, role or document access denied
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Insufficient permissions
+    Error404:
+      description: The requested resource is unavailable
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Route not found
+    Error409:
+      description: The current resource state prevents the operation
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: This record changed. Refresh and try again.
+    Error413:
+      description: The request or uploaded file exceeds the size limit
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Request is too large
+    Error429:
+      description: Request rate limit exceeded
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Too many requests. Please try again later.
+    Error500:
+      description: Sanitized server error
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Something went wrong. Please try again.
+    Error501:
+      description: The operation is unavailable
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Inactive-user email campaigns are not configured

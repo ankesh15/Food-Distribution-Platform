@@ -1,3 +1,4 @@
+import { allowsDonationAction } from '../donationActions';
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -294,7 +295,7 @@ const Donations = () => {
                     >
                       View Details
                     </Button>
-                    {user && ['recipient', 'admin'].includes(user.role) && user._id !== (donation.donor?._id || donation.donor) && donation.status === 'available' && (
+                    {user && ['recipient', 'admin'].includes(user.role) && user._id !== (donation.donor?._id || donation.donor) && allowsDonationAction('claim', donation.status) && (
                       <Button
                         size="small"
                         color="primary"

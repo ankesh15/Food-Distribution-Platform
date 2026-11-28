@@ -152,6 +152,15 @@ describe('Donation lifecycle, validation and real MongoDB contention', () => {
     const stored = await Donation.findById(d._id); expect(stored.status).toBe('claimed');
     const notifications = await Notification.find({ donationId: d._id }); expect(notifications).toHaveLength(2);
   });
+  test('standalone retains the committed claim when its best-effort inbox write fails', async () => {
+    const listing = await create();
+    const inbox = jest.spyOn(Notification, 'insertMany').mockRejectedValueOnce(new Error('synthetic failure'));
+    try {
+      await claim(listing).expect(200);
+      expect((await Donation.findById(listing._id)).status).toBe('claimed');
+      expect(await Notification.countDocuments({ donationId: listing._id })).toBe(0);
+    } finally { inbox.mockRestore(); }
+  });
   test('claim racing an edit cannot revert a claim or transfer ownership', async () => {
     const d = await create();
     const [claimed, edited] = await Promise.all([claim(d), request(app).put(`/api/donations/${d._id}`).set(auth(donor)).send({ title: 'New title', status: 'available', claimedBy: {} })]);
@@ -184,6 +193,15 @@ describe('Donation lifecycle, validation and real MongoDB contention', () => {
     await request(app).put(`/api/donations/${d._id}`).set(auth(donor)).send({ expiryDate: new Date(Date.now() + 86400000) }).expect(409);
     const result = await request(app).get('/api/donations?status=available&limit=100').expect(200);
     expect(result.body.donations.map(item => item._id)).not.toContain(d._id);
+  });
+  test('legacy stored expired claims keep the claimant history and may be cancelled by the donor', async () => {
+    const listing = await create();
+    await claim(listing).expect(200);
+    await Donation.updateOne({ _id: listing._id }, { $set: { status: 'expired' } });
+    await request(app).delete(`/api/donations/${listing._id}`).set(auth(donor)).expect(409);
+    await request(app).post(`/api/donations/${listing._id}/cancel`).set(auth(otherDonor)).expect(403);
+    const response = await request(app).post(`/api/donations/${listing._id}/cancel`).set(auth(donor)).expect(200);
+    expect(response.body.donation).toMatchObject({ status: 'cancelled', claimedBy: { recipient: recipient.user._id } });
   });
   test('an elapsed claim is expired across reads and can never be picked up', async () => {
     const actor = await register('elapsed', 'recipient');

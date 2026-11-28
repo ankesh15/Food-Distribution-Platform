@@ -1,3 +1,4 @@
+const { writeLog, errorName } = require('../utils/logger');
 const nodemailer = require('nodemailer');
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let transporter;
@@ -7,7 +8,7 @@ const emailConfigured = () => Boolean(process.env.EMAIL_HOST && process.env.EMAI
 const createTransporter = () => {
   // Check if email configuration is complete
   if (!emailConfigured()) {
-    if (process.env.NODE_ENV !== 'test') console.warn('Email is not configured');
+    if (process.env.NODE_ENV !== 'test') writeLog('warn', 'smtp_unavailable');
     return null;
   }
 
@@ -27,13 +28,10 @@ const createTransporter = () => {
 const sendWelcomeEmail = async (email, firstName) => {
   try {
     const transporter = createTransporter();
-    
+
     // If email is not configured, skip sending
-    if (!transporter) {
-      console.log('Email service not configured, skipping welcome email');
-      return false;
-    }
-    
+    if (!transporter) return false;
+
     const mailOptions = {
       from: `"Food Distribution Platform" <${process.env.EMAIL_USER}>`,
       to: email,
@@ -59,9 +57,7 @@ const sendWelcomeEmail = async (email, firstName) => {
     const result = await transporter.sendMail(mailOptions);
     return Array.isArray(result.accepted) ? result.accepted.length > 0 : Boolean(result.messageId);
   } catch (error) {
-    console.error('Welcome email failed:', error.name);
-    // Don't throw error, just log it
-    console.log('Continuing without email service');
+    writeLog('error', 'welcome_email_failed', { error: errorName(error) });
   }
 };
 
@@ -69,11 +65,8 @@ const sendWelcomeEmail = async (email, firstName) => {
 const sendDonationNotification = async (recipients, donation) => {
   try {
     const transporter = createTransporter();
-    if (!transporter) {
-      console.log('Email service not configured, skipping donation notification');
-      return false;
-    }
-    
+    if (!transporter) return false;
+
     const mailOptions = {
       from: `"Food Distribution Platform" <${process.env.EMAIL_USER}>`,
       bcc: recipients.map(r => r.email),
@@ -99,7 +92,7 @@ const sendDonationNotification = async (recipients, donation) => {
     const result = await transporter.sendMail(mailOptions);
     return Array.isArray(result.accepted) ? result.accepted.length > 0 : Boolean(result.messageId);
   } catch (error) {
-    console.error('Error sending donation notification:', error.name);
+    writeLog('error', 'donation_email_failed', { error: errorName(error) });
   }
 };
 
@@ -107,11 +100,8 @@ const sendDonationNotification = async (recipients, donation) => {
 const sendClaimNotification = async (donor, donation, recipient) => {
   try {
     const transporter = createTransporter();
-    if (!transporter) {
-      console.log('Email service not configured, skipping claim notification');
-      return false;
-    }
-    
+    if (!transporter) return false;
+
     const mailOptions = {
       from: `"Food Distribution Platform" <${process.env.EMAIL_USER}>`,
       to: donor.email,
@@ -136,7 +126,7 @@ const sendClaimNotification = async (donor, donation, recipient) => {
     const result = await transporter.sendMail(mailOptions);
     return Array.isArray(result.accepted) ? result.accepted.length > 0 : Boolean(result.messageId);
   } catch (error) {
-    console.error('Error sending claim notification:', error.name);
+    writeLog('error', 'claim_email_failed', { error: errorName(error) });
   }
 };
 
@@ -144,11 +134,8 @@ const sendClaimNotification = async (donor, donation, recipient) => {
 const sendPickupReminder = async (donation, recipient) => {
   try {
     const transporter = createTransporter();
-    if (!transporter) {
-      console.log('Email service not configured, skipping pickup reminder');
-      return false;
-    }
-    
+    if (!transporter) return false;
+
     const mailOptions = {
       from: `"Food Distribution Platform" <${process.env.EMAIL_USER}>`,
       to: recipient.email,
@@ -172,7 +159,7 @@ const sendPickupReminder = async (donation, recipient) => {
     const result = await transporter.sendMail(mailOptions);
     return Array.isArray(result.accepted) ? result.accepted.length > 0 : Boolean(result.messageId);
   } catch (error) {
-    console.error('Error sending pickup reminder:', error.name);
+    writeLog('error', 'pickup_reminder_email_failed', { error: errorName(error) });
   }
 };
 
@@ -184,7 +171,7 @@ async function sendAccountLink(email, purpose, url) {
     const result = await mail.sendMail({ from: process.env.EMAIL_USER, to: email, subject,
       text: `${subject}\n\n${url}\n\nIf you did not request this, you can ignore this email.` });
     return Array.isArray(result.accepted) && result.accepted.length > 0;
-  } catch (error) { console.error('Account email failed:', error.name); return false; }
+  } catch (error) { writeLog('error', 'account_email_failed', { error: errorName(error) }); return false; }
 }
 
 module.exports = {
