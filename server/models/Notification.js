@@ -5,6 +5,7 @@ const schema = new mongoose.Schema({
   message: { type: String, required: true, maxlength: 500 },
   type: { type: String, default: 'info' },
   donationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Donation' },
+  requestId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodRequest' },
   read: { type: Boolean, default: false }
 }, { timestamps: true });
 schema.index({ user: 1, createdAt: -1 });

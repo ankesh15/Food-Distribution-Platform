@@ -7,33 +7,20 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const http = require('http');
 const socketIo = require('socket.io');
-const mongoSanitize = require('express-mongo-sanitize');
-const { resolveUser } = require('./middleware/auth');
+const { randomUUID } = require('node:crypto');
+const { origins: allowedOrigins } = require('./config/httpSecurity');
+const { socketOptions, secureSockets } = require('./services/socketSecurity');
+const { hasAdminKeys } = require('./services/adminMfa');
 const app = express();
 const server = http.createServer(app);
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000').split(',').map(url => url.trim()).filter(Boolean);
-if (process.env.NODE_ENV === 'production' && (!process.env.CLIENT_URL || allowedOrigins.some(url => !url.startsWith('https://')))) throw new Error('CLIENT_URL must list explicit HTTPS production origins');
+app.set('query parser', 'simple');
 if (process.env.TRUST_PROXY_HOPS) {
   const hops = Number(process.env.TRUST_PROXY_HOPS);
   if (!Number.isInteger(hops) || hops < 1 || hops > 5) throw new Error('TRUST_PROXY_HOPS must be an integer from 1 to 5');
   app.set('trust proxy', hops);
 }
-const io = socketIo(server, { cors: { origin: allowedOrigins, methods: ['GET', 'POST'], credentials: true }, maxHttpBufferSize: 16384 });
-io.use(async (socket, next) => {
-  try {
-    socket.user = await resolveUser(socket.handshake.auth?.token);
-    if (!socket.user) return next(new Error('Authentication required'));
-    next();
-  } catch (error) { next(new Error('Authentication required')); }
-});
-io.on('connection', socket => {
-  socket.join(`user-${socket.user._id}`);
-  socket.join(`role-${socket.user.role}`);
-  // Expiring sockets must reconnect with a fresh access token.
-  const decoded = require('jsonwebtoken').decode(socket.handshake.auth.token);
-  const timer = setTimeout(() => socket.disconnect(true), Math.max(0, decoded.exp * 1000 - Date.now()));
-  socket.on('disconnect', () => clearTimeout(timer));
-});
+const io = socketIo(server, socketOptions(allowedOrigins));
+secureSockets(io);
 app.set('io', io);
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: {
@@ -41,20 +28,39 @@ app.use(helmet({ contentSecurityPolicy: {
     defaultSrc: ["'self'"],
     scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
     fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-    imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-    connectSrc: ["'self'", ...allowedOrigins], objectSrc: ["'none'"], frameAncestors: ["'none'"]
+    imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org'],
+    connectSrc: ["'self'", ...allowedOrigins, ...allowedOrigins.map(origin => origin.replace(/^http/, 'ws'))], objectSrc: ["'none'"], frameAncestors: ["'none'"]
   }
 } }));
-app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use('/api/', (req, res, next) => {
+  req.id = randomUUID();
+  res.set({ 'X-Request-Id': req.id, 'Cache-Control': 'no-store' });
+  if (req.get('Origin') && !allowedOrigins.includes(req.get('Origin'))) {
+    return res.status(403).json({ message: 'Request origin rejected' });
+  }
+  next();
+});
+app.use(cors({ origin: allowedOrigins, credentials: true, methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'] }));
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true, message: { message: 'Too many authentication attempts. Try again in 15 minutes.' } });
-app.use(['/api/auth/login', '/api/auth/register', '/api/auth/refresh', '/api/users/password'], authLimiter);
-app.use('/api/', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+app.use(['/api/auth/login', '/api/auth/register', '/api/users/password'], authLimiter);
+app.use('/api/auth/refresh', rateLimit({ windowMs: 60000, max: 120, standardHeaders: true, legacyHeaders: false }));
+const recoveryLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 12, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many account requests. Try again later.' } });
+app.use(['/api/auth/forgot-password', '/api/auth/resend-verification', '/api/auth/reset-password', '/api/auth/verify-email'], recoveryLimiter);
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: process.env.NODE_ENV === 'production' ? 600 : 2000, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests. Please try again later.' } }));
 app.use(express.json({ limit: '256kb' }));
-app.use(express.urlencoded({ extended: false, limit: '32kb' }));
-app.use(mongoSanitize());
-app.use('/uploads', helmet.crossOriginResourcePolicy({ policy: 'cross-origin' }), express.static((process.env.UPLOAD_DIR || path.join(__dirname, 'uploads')), { dotfiles: 'deny', maxAge: '1d', index: false, setHeaders(res) { res.setHeader('Content-Security-Policy', "default-src 'none'"); } }));
-app.use('/uploads', (req, res) => res.status(404).json({ message: 'Image not found' }));
+app.use(express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 50 }));
+function invalidKeys(value, depth = 0) {
+  if (!value || typeof value !== 'object') return false;
+  if (depth > 20) return true;
+  return Object.entries(value).some(([key, child]) =>
+    /[.$[]]/.test(key) || ['__proto__', 'constructor', 'prototype'].includes(key) || invalidKeys(child, depth + 1));
+}
+app.use('/api/', (req, res, next) => {
+  if (Array.isArray(req.body) || invalidKeys(req.body) || invalidKeys(req.query)) return res.status(400).json({ message: 'Invalid input structure' });
+  req.body ??= {};
+  next();
+});
+app.use('/uploads', helmet.crossOriginResourcePolicy({ policy: 'cross-origin' }), require('./routes/uploads'));
 app.get('/api/health', (req, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({ status: ready ? 'OK' : 'degraded', database: ready ? 'connected' : 'unavailable', timestamp: new Date().toISOString() });
@@ -80,7 +86,8 @@ app.use('/api', (req, res) => res.status(404).json({ message: 'Route not found' 
 if (process.env.NODE_ENV === 'production') {
   const build = path.join(__dirname, '..', 'client', 'build');
   app.use(express.static(build, { index: false, maxAge: '1h' }));
-  app.get('*', (req, res, next) => res.sendFile(path.join(build, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }, error => error && next(error)));
+  app.use('/static', (req, res) => res.status(404).json({ message: 'Asset not found' }));
+  app.get('/{*path}', (req, res, next) => res.sendFile(path.join(build, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }, error => error && next(error)));
 }
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
 app.use((err, req, res, next) => {
@@ -91,8 +98,13 @@ app.use((err, req, res, next) => {
   res.status(status).json({ message: status === 500 ? 'Something went wrong. Please try again.' : (status === 413 ? 'Request is too large' : 'Invalid request') });
 });
 async function start() {
+  if (process.env.NODE_ENV === 'production') {
+    if (!require('./services/emailService').emailConfigured()) throw new Error('SMTP settings are required in production');
+    if (!hasAdminKeys()) throw new Error('Administrator MFA configuration is required in production');
+  }
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is required');
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+  await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   server.listen(process.env.PORT || 5000, () => console.log('FoodShare server started'));
 }
 async function shutdown() {

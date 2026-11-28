@@ -2,8 +2,12 @@ const express = require('express');
 const { body, validationResult } = require('express-validator');
 const User = require('../models/User');
 const { authenticateToken, requireDonor } = require('../middleware/auth');
+const { clearCookie, disconnectUser } = require('../services/sessions');
+const audit = require('../services/securityAudit');
+const { coarseRadius } = require('../utils/locationPrivacy');
 
 const { listValidation, applyStatus, validate, handleError } = require('../middleware/validation');
+const { openWindow, statusExpression } = require('../utils/donationStatus');
 const router = express.Router();
 
 // Get user profile
@@ -13,7 +17,7 @@ router.get('/profile', authenticateToken, async (req, res) => {
       user: req.user.getPublicProfile()
     });
   } catch (error) {
-    console.error('Get profile error:', error);
+    console.error('Get profile error:', error.name);
     res.status(500).json({ message: 'Failed to get profile' });
   }
 });
@@ -33,11 +37,12 @@ router.put('/profile', authenticateToken, (req, res, next) => {
   body('preferences').optional().isObject(),
   body('preferences.emailNotifications').optional().isBoolean({ strict: true }),
   body('preferences.smsNotifications').optional().isBoolean({ strict: true }),
+  body('preferences.shareNearby').optional().isBoolean({ strict: true }),
   body('preferences.maxDistance').optional().isFloat({ min: 1, max: 100 }), validate
 ], async (req, res) => {
   try {
     for (const key of ['firstName', 'lastName', 'phone', 'organization', 'address']) if (req.body[key] !== undefined) req.user.profile[key] = req.body[key];
-    for (const key of ['emailNotifications', 'smsNotifications', 'maxDistance']) if (req.body.preferences?.[key] !== undefined) req.user.preferences[key] = req.body.preferences[key];
+    for (const key of ['emailNotifications', 'smsNotifications', 'maxDistance', 'shareNearby']) if (req.body.preferences?.[key] !== undefined) req.user.preferences[key] = req.body.preferences[key];
     await req.user.save();
     res.json({ message: 'Profile updated successfully', user: req.user.getPublicProfile() });
   } catch (error) { handleError(res, error, 'Failed to update profile'); }
@@ -47,10 +52,10 @@ router.put('/profile', authenticateToken, (req, res, next) => {
 router.put('/password', [
   authenticateToken,
   body('currentPassword')
-    .isString().isLength({ min: 1, max: 72 })
+    .isString().bail().isLength({ min: 1, max: 72 }).bail().custom(value => Buffer.byteLength(value, 'utf8') <= 72)
     .withMessage('Current password is required'),
   body('newPassword')
-    .isString().isLength({ min: 8, max: 72 }).custom(value => Buffer.byteLength(value, 'utf8') <= 72)
+    .isString().bail().isLength({ min: 8, max: 72 }).bail().custom(value => Buffer.byteLength(value, 'utf8') <= 72)
     .withMessage('New password must be 8 to 72 characters')
 ], async (req, res) => {
   try {
@@ -58,35 +63,39 @@ router.put('/password', [
     if (!errors.isEmpty()) {
       return res.status(400).json({
         message: 'Validation failed',
-        errors: errors.array().map(({ value, ...error }) => error)
+        errors: errors.array().map(({ msg, path }) => ({ msg, path }))
       });
     }
 
     const { currentPassword, newPassword } = req.body;
 
     // Need to re-fetch user WITH password field
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).select('+password');
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
     // Verify current password
     const isMatch = await user.comparePassword(currentPassword);
-    if (!isMatch) {
+    if (!isMatch || !user.isActive || (user.tokenVersion || 0) !== req.auth.session.version) {
+      audit(req, 'password_change', 'rejected');
       return res.status(400).json({ message: 'Current password is incorrect' });
     }
 
     // Set new password (will be hashed by pre-save hook)
     user.password = newPassword;
-    user.refreshToken = null;
+    user.refreshToken = undefined;
+    // Invalidate a reset link issued before this authenticated change.
+    user.set('recovery', undefined);
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
-    req.app.get('io')?.in(`user-${user._id}`).disconnectSockets(true);
+    disconnectUser(req, user._id);
+    clearCookie(res);
+    audit(req, 'password_change', 'success');
 
     res.json({ message: 'Password changed successfully' });
   } catch (error) {
-    console.error('Change password error:', error);
-    res.status(500).json({ message: 'Failed to change password' });
+    handleError(res, error, 'Failed to change password');
   }
 });
 
@@ -115,7 +124,7 @@ router.get('/donations', authenticateToken, listValidation, async (req, res) => 
     });
 
   } catch (error) {
-    console.error('Get user donations error:', error);
+    console.error('Get user donations error:', error.name);
     res.status(500).json({ message: 'Failed to get donations' });
   }
 });
@@ -145,7 +154,7 @@ router.get('/claimed-donations', authenticateToken, listValidation, async (req, 
     });
 
   } catch (error) {
-    console.error('Get claimed donations error:', error);
+    console.error('Get claimed donations error:', error.name);
     res.status(500).json({ message: 'Failed to get claimed donations' });
   }
 });
@@ -158,7 +167,7 @@ router.get('/summary', authenticateToken, async (req, res, next) => {
     const now = new Date();
     const sixMonthsAgo = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1));
     const [states, monthly, quantities] = await Promise.all([
-      Donation.aggregate([{ $match: match }, { $group: { _id: { $cond: [{ $and: [{ $eq: ['$status', 'available'] }, { $or: [{ $lte: ['$expiryDate', now] }, { $lte: ['$pickupWindow.endTime', now] }] }] }, 'expired', '$status'] }, count: { $sum: 1 } } }]),
+      Donation.aggregate([{ $match: match }, { $group: { _id: statusExpression(now), count: { $sum: 1 } } }]),
       Donation.aggregate([{ $match: { ...match, createdAt: { $gte: sixMonthsAgo } } }, { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$createdAt' } }, count: { $sum: 1 }, completed: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } } } }, { $sort: { _id: 1 } }]),
       Donation.aggregate([{ $match: { ...match, status: 'completed' } }, { $group: { _id: '$quantity.unit', amount: { $sum: '$quantity.amount' } } }])
     ]);
@@ -170,9 +179,9 @@ router.get('/pickups', authenticateToken, listValidation, async (req, res, next)
     const Donation = require('../models/Donation');
     const { page = 1, limit = 20 } = req.query;
     const scope = req.user.role === 'admin' ? {} : { $or: [{ donor: req.user._id }, { 'claimedBy.recipient': req.user._id }] };
-    const query = { ...scope, status: { $in: ['claimed', 'picked-up'] } };
+    const query = { ...scope, $and: [{ $or: [{ status: 'picked-up' }, { status: 'claimed', ...openWindow(new Date()) }] }] };
     const [donations, total] = await Promise.all([
-      Donation.find(query).sort({ 'pickupWindow.startTime': 1 }).skip((page - 1) * limit).limit(Number(limit)).populate('donor claimedBy.recipient', 'profile.firstName profile.lastName profile.organization'),
+      Donation.find(query).sort({ 'pickupWindow.startTime': 1, _id: 1 }).skip((page - 1) * limit).limit(Number(limit)).populate('donor claimedBy.recipient', 'profile.firstName profile.lastName profile.organization'),
       Donation.countDocuments(query)
     ]);
     res.json({ donations, total, totalPages: Math.ceil(total / limit), currentPage: Number(page) });
@@ -194,7 +203,7 @@ router.put('/location', [
     if (!errors.isEmpty()) {
       return res.status(400).json({ 
         message: 'Validation failed',
-        errors: errors.array().map(({ value, ...error }) => error)
+        errors: errors.array().map(({ msg, path }) => ({ msg, path }))
       });
     }
 
@@ -209,7 +218,7 @@ router.put('/location', [
     });
 
   } catch (error) {
-    console.error('Update location error:', error);
+    console.error('Update location error:', error.name);
     res.status(500).json({ message: 'Failed to update location' });
   }
 });
@@ -224,23 +233,14 @@ router.get('/nearby-recipients', authenticateToken, requireDonor, listValidation
     }
 
     const recipients = await User.find({
-      role: 'recipient',
-      isActive: true,
-      'profile.location': {
-        $near: {
-          $geometry: {
-            type: 'Point',
-            coordinates: [parseFloat(longitude), parseFloat(latitude)]
-          },
-          $maxDistance: parseFloat(maxDistance) * 1609.34 // Convert miles to meters
-        }
-      }
-    }).select('profile.firstName profile.lastName profile.organization profile.location').limit(100);
+      role: 'recipient', isActive: true, isVerified: true, 'preferences.shareNearby': true,
+      $expr: coarseRadius('profile.location.coordinates', Number(longitude), Number(latitude), Number(maxDistance))
+    }).select('profile.firstName profile.lastName profile.organization').limit(100).maxTimeMS(3500);
 
     res.json({ recipients });
 
   } catch (error) {
-    console.error('Get nearby recipients error:', error);
+    console.error('Get nearby recipients error:', error.name);
     res.status(500).json({ message: 'Failed to get nearby recipients' });
   }
 });

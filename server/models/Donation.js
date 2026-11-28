@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { statuses, effectiveStatus } = require('../utils/donationStatus');
 
 const donationSchema = new mongoose.Schema({
   donor: {
@@ -27,7 +28,8 @@ const donationSchema = new mongoose.Schema({
     amount: {
       type: Number,
       required: true,
-      min: 0.1
+      min: 0.1,
+      validate: { validator: Number.isFinite, message: 'Quantity must be finite' }
     },
     unit: {
       type: String,
@@ -99,7 +101,7 @@ const donationSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['available', 'claimed', 'picked-up', 'completed', 'expired', 'cancelled'],
+    enum: statuses,
     default: 'available'
   },
   claimedBy: {
@@ -166,6 +168,7 @@ donationSchema.index({ donor: 1, createdAt: -1 });
 
 // Text index for search by title and description
 donationSchema.index({ title: "text", description: "text" });
+donationSchema.index({ 'images.url': 1 }, { sparse: true });
 
 // Virtual for distance calculation (will be populated by application logic)
 donationSchema.virtual('distance').get(function() {
@@ -191,7 +194,7 @@ donationSchema.methods.getPickupWindowStatus = function() {
   const now = new Date();
   if (now < this.pickupWindow.startTime) {
     return 'upcoming';
-  } else if (now >= this.pickupWindow.startTime && now <= this.pickupWindow.endTime) {
+  } else if (now >= this.pickupWindow.startTime && now < this.pickupWindow.endTime) {
     return 'active';
   } else {
     return 'expired';
@@ -207,7 +210,11 @@ donationSchema.pre('validate', function(next) {
   if (start && this.preparationDate && start < this.preparationDate) this.invalidate('pickupWindow.startTime', 'Pickup cannot precede preparation');
   if (end && this.expiryDate && end > this.expiryDate) this.invalidate('pickupWindow.endTime', 'Pickup must end before expiry');
   const coords = this.location?.coordinates?.coordinates;
-  if (coords && (coords.length !== 2 || !coords.every(Number.isFinite) || Math.abs(coords[0]) > 180 || Math.abs(coords[1]) > 90)) this.invalidate('location.coordinates', 'Invalid coordinates');
+  if (coords == null) this.set('location.coordinates.coordinates', [0, 0]);
+  else if (coords.length !== 2 || !coords.every(Number.isFinite) || Math.abs(coords[0]) > 180 || Math.abs(coords[1]) > 90) this.invalidate('location.coordinates', 'Invalid coordinates');
+  const allergens = this.allergens || [];
+  if (allergens.includes('none') && allergens.length > 1) this.invalidate('allergens', 'None cannot be combined with any named allergen');
+  else if (new Set(allergens).size !== allergens.length) this.invalidate('allergens', 'List each allergen only once');
   next();
 });
 
@@ -221,7 +228,7 @@ donationSchema.pre('save', function(next) {
 
 // Ensure virtual fields are serialized
 donationSchema.set('toJSON', { virtuals: true, transform(doc, value) {
-  if (value.status === 'available' && (value.expiryDate <= new Date() || value.pickupWindow.endTime <= new Date())) value.status = 'expired';
+  value.status = effectiveStatus(value);
   return value;
 } });
 

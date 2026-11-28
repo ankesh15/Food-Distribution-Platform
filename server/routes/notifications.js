@@ -1,16 +1,20 @@
 const router = require('express').Router();
 const Notification = require('../models/Notification');
 const { authenticateToken } = require('../middleware/auth');
-const { validId } = require('../middleware/validation');
+const { validId, listValidation } = require('../middleware/validation');
 router.use(authenticateToken);
 router.param('id', validId);
-router.get('/', async (req, res, next) => {
+router.get('/', listValidation, async (req, res, next) => {
   try {
-    const [notifications, unreadCount] = await Promise.all([
-      Notification.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(100),
-      Notification.countDocuments({ user: req.user._id, read: false })
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 100);
+    const scope = { user: req.user._id };
+    const [notifications, unreadCount, total] = await Promise.all([
+      Notification.find(scope).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit),
+      Notification.countDocuments({ ...scope, read: false }),
+      Notification.countDocuments(scope)
     ]);
-    res.json({ notifications, unreadCount });
+    res.json({ notifications, unreadCount, totalPages: Math.ceil(total / limit), currentPage: page });
   } catch (error) { next(error); }
 });
 router.patch('/read-all', async (req, res, next) => {

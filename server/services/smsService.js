@@ -3,7 +3,7 @@
 let client = null;
 
 const getClient = () => {
-  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) {
+  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_PHONE_NUMBER) {
     return null;
   }
   if (!client) {
@@ -28,10 +28,9 @@ const sendSMS = async (to, message) => {
       to: to
     });
 
-    console.log('SMS sent successfully:', result.sid);
     return result;
   } catch (error) {
-    console.error('SMS sending error:', error);
+    console.error('SMS sending error:', error.name);
     // Don't throw — SMS failures shouldn't break the app
   }
 };
@@ -41,9 +40,9 @@ const sendDonationNotificationSMS = async (recipient, donation) => {
   try {
     const message = `New food donation available: ${donation.title} - ${donation.quantity.amount} ${donation.quantity.unit} of ${donation.foodType}. Pickup window: ${new Date(donation.pickupWindow.startTime).toLocaleString()}. Log in to claim!`;
     
-    await sendSMS(recipient.profile.phone, message);
+    return await sendSMS(recipient.profile.phone, message);
   } catch (error) {
-    console.error('Donation notification SMS error:', error);
+    console.error('Donation notification SMS error:', error.name);
   }
 };
 
@@ -54,7 +53,7 @@ const sendClaimNotificationSMS = async (donor, donation, recipient) => {
     
     await sendSMS(donor.profile.phone, message);
   } catch (error) {
-    console.error('Claim notification SMS error:', error);
+    console.error('Claim notification SMS error:', error.name);
   }
 };
 
@@ -63,9 +62,9 @@ const sendPickupReminderSMS = async (recipient, donation) => {
   try {
     const message = `Reminder: Your food donation pickup is scheduled for today. Donation: ${donation.title}. Pickup window: ${new Date(donation.pickupWindow.startTime).toLocaleString()} - ${new Date(donation.pickupWindow.endTime).toLocaleString()}.`;
     
-    await sendSMS(recipient.profile.phone, message);
+    return await sendSMS(recipient.profile.phone, message);
   } catch (error) {
-    console.error('Pickup reminder SMS error:', error);
+    console.error('Pickup reminder SMS error:', error.name);
   }
 };
 
@@ -74,7 +73,7 @@ const sendUrgentReminderSMS = async (user, message) => {
   try {
     await sendSMS(user.profile.phone, message);
   } catch (error) {
-    console.error('Urgent reminder SMS error:', error);
+    console.error('Urgent reminder SMS error:', error.name);
   }
 };
 

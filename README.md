@@ -48,35 +48,34 @@ The **Food Distribution Platform** bridges this coordination gap with:
 ### 🍲 Donor Workflow
 - **Comprehensive Listing Creation**: Specify food title, description, category (Cooked Meals, Bakery, Produce, Dairy, Canned Goods, Packaged), quantity with fractional support (minimum 0.1), units (servings, kg, lbs, items, boxes), allergens, preparation timestamp, expiry timestamp, and pickup window (start and end times).
 - **Secure Image Uploads**: Multi-part image upload with MIME and magic-byte file signature validation to prevent malicious uploads.
-- **Location & Geocoding**: Address input with automatic coordinate geocoding (via OpenStreetMap/Google Geocoding), with unmapped fallbacks rather than invented coordinates.
-- **Conditional Listing Management**: Edit listing details or cancel listings safely with atomic concurrency controls (mutations are blocked once a recipient claims the donation).
+- **Location & Geocoding.** The optional Google geocoder resolves addresses on creation and address edits. Listings without usable coordinates remain accessible through the food feed.
+- **Conditional Listing Management.** Donors can edit available listings and cancel listings before pickup. State and ownership checks are atomic.
 - **Donor Analytics & History**: Dashboard tracking historical donation volume, completion rates, and status progression (`available` &rarr; `claimed` &rarr; `picked-up` &rarr; `completed`).
 
 ### 🤝 Recipient & Shelter Workflow
-- **Searchable Food Feed**: Browse available food donations with real-time text search, category filtering, status filtering, and pagination.
-- **Geospatial Radius Discovery**: Interactive map powered by Leaflet and OpenStreetMap displaying active donations with valid stored coordinates.
+- **Searchable Food Feed.** Browse food by submitted keyword, category, status and page.
+- **Geospatial Radius Discovery.** The Leaflet map uses OpenStreetMap tiles and can filter available listings around a browser-provided or previously saved location.
 - **Atomic Reservation Claiming**: High-concurrency claim mechanism preventing race conditions between simultaneous claimants.
 - **Pickup Coordination Board (`/volunteers`)**: Centralized coordination dashboard for recipients to review active claims, navigate to pickup locations, access donor contact details, and mark donations as physically picked up and completed.
-- **Community Food Requests (`/requests`)**: Recipients and shelters can post specific community needs (title, quantity, urgency, location); donors can atomically commit supplies to fulfill open requests.
+- **Community Food Requests (`/requests`).** Recipients and shelters can post specific community needs. Donors can commit supplies, and either participant can reopen an unfulfilled commitment.
 
 ### 🛡️ Administrative Governance
 - **Platform Telemetry (`/admin`)**: Real-time overview of active donors, active recipients, total listings, completed pickups, and aggregate platform success rates.
 - **User Account Moderation**: Review paginated user profiles, search accounts, and toggle user active/inactive status with immediate session and socket revocation.
 - **Donation Oversight**: Administrative search, full inspection, and listing deletion with automatic notifications dispatched to affected participants.
-- **Scheduled Reminder Dispatch**: Trigger scheduled pickup reminders for claims approaching their designated collection window.
+- **Pickup Reminders.** An administrator can trigger reminders through the API. The response reports provider acceptance by channel.
 - **Operator-Only Provisioning**: Dedicated CLI command (`npm run admin:create`) ensures administrative accounts cannot be created via public self-registration.
 
 ### 🔔 Real-Time & Notification Services
 - **Authenticated WebSocket Connections**: Socket.IO connections authenticated via JWT, placing users into secure private rooms (`user-<id>`) and role channels (`role-<role>`).
-- **Durable Notification Inbox (`/notifications`)**: Persistent in-app notifications for claims, pickups, completions, cancellations, request commitments, and administrative removals with unread counts and 90-day retention.
-- **Optional Email & SMS Dispatch**: Asynchronous email delivery via Nodemailer (SMTP) and SMS notifications via Twilio for listing broadcasts, claim updates, and pickup reminders.
+- **Notification Inbox (`/notifications`).** Paginated in-app notifications for claims, pickups, completions, cancellations, requests and administrative removals, with a total unread count and 90-day retention.
+- **Optional Email & SMS Dispatch.** SMTP sends welcome mail, subscribed listing alerts, donor claim updates and manual reminders. Twilio sends opted-in donor claim updates and claimant pickup reminders. Listing email respects the saved radius when both locations are known.
 
 ### ⚠️ Honest Identification of Unsupported & Incomplete Features
 In accordance with the repository's [Implementation Report](docs/IMPLEMENTATION_REPORT.md):
 - **Independent Courier Dispatch & GPS Tracking**: Not implemented. The platform does not support third-party courier registration, background vetting, or simulated live GPS vehicle tracking. All logistics rely on direct participant pickup coordination (`/volunteers`).
 - **Inactive User Marketing Campaigns**: `POST /api/admin/reminders/inactive-users` returns `501 Not Implemented`.
-- **Public Password Reset Flow**: Forgotten password self-service recovery via email is not implemented. Password updates require an active authenticated session or operator-level database administration.
-- **Automatic Distance-Filtered Email Alerts**: Recipient profile distance preferences are persisted, but automated geospatial radius filtering on new-listing email fan-out is not yet implemented (capped at 100 opted-in recipients per listing).
+- **Administrator recovery.** Administrators use the operator-managed recovery process. Donors and recipients can request a reset link.
 
 ---
 
@@ -100,21 +99,20 @@ The landing page provides marketing messaging, real-time public telemetry, and i
 
 | Layer | Technologies & Libraries | Purpose |
 |---|---|---|
-| **Frontend Framework** | React 19 (`19.1.1`), React DOM 19 (`19.1.1`) | Component-driven Single Page Application |
+| **Frontend Framework** | React 19, React DOM 19, Vite 8 | Component-driven single-page app, development server and production build |
 | **Routing & Navigation** | React Router DOM 7 (`7.7.1`) | Client-side routing with authenticated layout guards |
 | **Styling & Design System** | Tailwind CSS 3 (`3.4.15`), Material-UI 7 (`7.3.1`) | Utility-first layouts, dark-mode glassmorphism, accessible components |
-| **Animation & Micro-interactions** | Framer Motion (`12.40.0`) | Smooth layout transitions, modal animations, state indicators |
 | **Mapping & Geospatial UI** | Leaflet (`1.9.4`), React-Leaflet (`5.0.0`) | Interactive maps and marker rendering (local CSS bundled) |
 | **HTTP & Real-Time Client** | Axios (`1.11.0`), Socket.IO Client (`4.8.3`) | RESTful API requests, automatic token refresh queue, live socket events |
 | **Date & Form Utilities** | date-fns (`2.30.0`), `@mui/x-date-pickers` (`7.29.4`) | Pickup window scheduling, ISO date formatting, and validation |
-| **Backend Runtime** | Node.js (`>=22.13.0`), Express (`4.18.2`) | RESTful API server, static SPA serving, and middleware pipeline |
+| **Backend Runtime** | Node.js 22 LTS, Express 5 | RESTful API server, static SPA serving, and middleware pipeline |
 | **Database & ODM** | MongoDB, Mongoose (`7.5.0`) | Document storage, schema constraints, conditional queries, 2dsphere indexing |
 | **Real-Time Engine** | Socket.IO (`4.7.2`) | Authenticated WebSocket server with scoped user/role rooms |
-| **Authentication & Crypto** | JSON Web Tokens (`9.0.2`), bcryptjs (`2.4.3`) | Dual-token authentication (15m access / 7d refresh), bcrypt cost factor 12 |
-| **Security & Protection** | Helmet (`7.0.0`), express-rate-limit (`6.10.0`), express-mongo-sanitize (`2.2.0`), express-validator (`7.0.1`) | CSP headers, brute-force auth rate limiting, NoSQL injection sanitization, schema validation |
+| **Authentication & Crypto** | JSON Web Tokens, bcryptjs | Ten-minute access tokens, seven-day device sessions, and bcrypt password hashing |
+| **Security & Protection** | Helmet, express-rate-limit, express-validator | CSP headers, brute-force auth rate limiting, unsafe input-key rejection, schema validation |
 | **Media Handling** | Multer (`2.4.0`) | Multipart file uploads with image signature (magic-byte) inspection |
 | **External Integrations** | Nodemailer (`10.1.2`), Twilio (`4.15.0`), node-geocoder (`4.2.0`) | Asynchronous SMTP emails, SMS dispatch, and geocoding |
-| **Testing Frameworks** | Jest (`30.5.2`), Supertest (`7.2.2`), mongodb-memory-server (`11.3.0`), React Testing Library (`16.3.0`) | In-memory integration testing, API contract tests, React component tests |
+| **Testing Frameworks** | Jest, Supertest, mongodb-memory-server, Vitest, React Testing Library | In-memory integration testing, API contract tests, React component tests |
 | **Containerization & CI** | Docker (multi-stage `node:22-bookworm-slim`), GitHub Actions | Containerized deployment and automated CI verification |
 
 ---
@@ -160,12 +158,12 @@ flowchart TD
 ```
 
 ### Request Lifecycle & Concurrency Model
-1. **Authentication**: Users authenticate via `POST /api/auth/login`. The server issues a short-lived 15-minute access JWT and a cryptographically hashed 7-day refresh token stored in the database with a unique JWT ID.
-2. **Session Versioning**: Logouts, password changes, and administrator deactivations increment the user's `sessionVersion`, invalidating all active access and refresh tokens across all devices immediately.
-3. **Atomic Claim Operations**: Listing claims use an atomic `Donation.findOneAndUpdate` with status preconditions (`status: 'available'`). Simultaneous requests by multiple recipients result in exactly one successful claim and an HTTP 400 rejection for conflicting attempts.
+1. **Authentication**: Users authenticate via `POST /api/auth/login`. The server issues a short-lived 10-minute access JWT and an HttpOnly cookie for a seven-day device session. MongoDB stores only the refresh hash.
+2. **Session Versioning.** Password changes and resets, administrator deactivation and logout-all increment the account session version. Ordinary logout revokes the current device.
+3. **Atomic Claim Operations.** Listing claims use a conditional `Donation.findOneAndUpdate`. Simultaneous claims result in one success and HTTP 409 for the conflicting attempt.
 4. **Scheduled Lifecycles**: Donations follow a strictly enforced unidirectional state machine:
    $$\text{available} \longrightarrow \text{claimed} \longrightarrow \text{picked-up} \longrightarrow \text{completed}$$
-   Listing cancellations are permitted only prior to physical pickup.
+   Donors can cancel before pickup. A claim that misses its window appears expired in history and drops off the active pickup board.
 
 ---
 
@@ -177,32 +175,34 @@ Food-Distribution-Platform/
 │   └── workflows/
 │       └── ci.yml                 # Automated CI workflow (Node 22, lint, test, build)
 ├── client/                        # Frontend React 19 application
-│   ├── public/                    # HTML template, manifest, icons
+│   ├── public/                    # Manifest and icons
 │   ├── src/
 │   │   ├── components/            # Reusable UI components (Navbar, Footer, Layouts, Chips)
 │   │   ├── context/               # React Contexts (AuthContext, NotificationContext, TrackingContext)
 │   │   ├── pages/                 # Route page components (Dashboard, Donations, Map, Requests, Admin)
-│   │   ├── App.js                 # Application router and protected route wrappers
-│   │   ├── config.js              # Environment-aware API and asset URL resolvers
-│   │   └── setupTests.js          # Jest DOM testing configuration
+│   │   ├── App.jsx                # Application router and protected route wrappers
+│   │   ├── config.ts              # Environment-aware API and asset URL resolvers
+│   │   └── setupTests.js          # Vitest DOM testing configuration
 │   ├── .env.example               # Client environment variable template
-│   ├── package.json               # Client dependencies, scripts, and proxy settings
+│   ├── package.json               # Client dependencies and scripts
+│   ├── vite.config.mts            # Build, local API proxy, and frontend test configuration
 │   └── tailwind.config.js         # Tailwind utility styling configuration
 ├── docs/                          # Technical reports and operational guides
 │   ├── DEPLOYMENT.md              # Detailed local, container, and production deployment guide
 │   ├── IMPLEMENTATION_REPORT.md   # Complete architectural audit findings and remediations
 │   ├── PROJECT_AUDIT.md           # Initial baseline risk assessment
 │   └── verification/              # Empirical execution outputs and results.json
+├── shared/                        # TypeScript contracts and donation status definitions
 ├── scripts/
 │   └── create-admin.js            # Secure interactive CLI utility to provision administrator
-├── server/                        # Express 4 backend application
+├── server/                        # Express 5 backend application
 │   ├── config/
 │   │   └── security.js            # JWT signing secrets and crypto token verification
 │   ├── middleware/                # Auth verification, rate limiting, and Multer upload
 │   ├── models/                    # Mongoose schemas (Donation, User, FoodRequest, Notification)
 │   ├── routes/                    # API route endpoints (auth, donations, requests, users, admin)
 │   ├── services/                  # Background jobs, email service, notification service, SMS
-│   ├── test/                      # Backend automated integration test suite (5 suites, 71 tests)
+│   ├── test/                      # Backend automated integration tests
 │   ├── utils/                     # Geocoding utilities
 │   ├── uploads/                   # Local storage for uploaded donation photos (.gitkeep tracked)
 │   └── index.js                   # Application entry point, Express server, and Socket.IO
@@ -220,7 +220,7 @@ Food-Distribution-Platform/
 
 ## Prerequisites
 
-- **Node.js**: `v22.13.0` or higher (verified in `package.json` engines requirement).
+- **Node.js**: Use Node 22 LTS at version `22.13.0` or newer on that line, matching Docker and CI.
 - **npm**: `v10.0.0` or higher.
 - **MongoDB**: `v7.0` or `v8.0` (local instance, containerized MongoDB, or MongoDB Atlas).
 - **Docker** (optional): `v24.0+` for containerized verification.
@@ -279,7 +279,7 @@ npm run dev
 ```
 This invokes `concurrently` to run both services simultaneously:
 - **Backend API**: Starts `node --watch server/index.js` on `http://localhost:5000` with Node's native file watcher.
-- **Frontend Client**: Starts the React development server on `http://localhost:3000` (Create React App automatically proxies `/api` requests to port 5000).
+- **Frontend Client**: Starts Vite on `http://localhost:3000`. Vite forwards `/api`, `/uploads` and `/socket.io` to `http://127.0.0.1:5000`. The browser origin must appear in the server’s `CLIENT_URL`.
 
 ### 7. Verified URLs
 - **Frontend Portal**: `http://localhost:3000`
@@ -304,25 +304,25 @@ The backend uses `dotenv` to load configuration from the root `.env` file (loade
 | `CLIENT_URL` | **Required (Prod)** | `http://localhost:3000` | No | Allowed CORS origin(s), comma-separated. Must use HTTPS in production. |
 | `TRUST_PROXY_HOPS` | Optional | Unset | No | Integer from 1 to 5 indicating trusted reverse proxy hops for IP resolution. |
 | `UPLOAD_DIR` | Optional | `server/uploads` | No | Persistent filesystem path for storing uploaded donation images. |
-| `EMAIL_HOST` | Optional | `smtp.gmail.com` | No | SMTP host for outbound notification emails. |
+| `ADMIN_TOTP_KEYS` | Required in production | Unset | **Yes** | JSON object mapping administrator account email addresses to separate Base32 authenticator keys. |
+| `REFRESH_COOKIE_SAME_SITE` | Optional | `lax` | No | Use `lax` or `strict` on same-site deployments. Cross-site HTTPS can use `none` where supported. |
+| `EMAIL_HOST` | Required in production | `smtp.gmail.com` | No | SMTP host for outbound notification emails. |
 | `EMAIL_PORT` | Optional | `587` | No | SMTP port (`587` for STARTTLS, `465` for SSL/TLS). |
-| `EMAIL_USER` | Optional | `your_email@gmail.com` | **Yes** | SMTP username / authentication email. |
-| `EMAIL_PASS` | Optional | `your_app_password` | **Yes** | SMTP password or third-party application token. |
+| `EMAIL_USER` | Required in production | `your_email@gmail.com` | **Yes** | SMTP username / authentication email. |
+| `EMAIL_PASS` | Required in production | `your_app_password` | **Yes** | SMTP password or third-party application token. |
 | `TWILIO_ACCOUNT_SID` | Optional | Unset | **Yes** | Twilio Account SID for SMS dispatch. |
 | `TWILIO_AUTH_TOKEN` | Optional | Unset | **Yes** | Twilio Auth Token for SMS dispatch. |
 | `TWILIO_PHONE_NUMBER`| Optional | Unset | No | Twilio source phone number in E.164 format. |
 | `GOOGLE_MAPS_API_KEY`| Optional | Unset | **Yes** | Google Maps API key for address geocoding. |
 
 ### Frontend Build Configuration (`client/.env`)
-Client environment variables must begin with `REACT_APP_` and are embedded into the client bundle at build time.
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_API_URL` | `/api` | Public API base URL. Set before building for a separately hosted API. |
+| `VITE_SOCKET_URL` | Origin of the API base URL | Public Socket.IO URL. Set before building if it uses a different origin. |
+| `FOODSHARE_DEV_API_TARGET` | `http://127.0.0.1:5000` | Local Vite proxy target. This value stays on the development server. |
 
-| Variable Name | Required? | Default | Sensitive? | Purpose & Description |
-|---|---|---|---|---|
-| `REACT_APP_API_URL` | Optional | `/api` | **Public** | Base URL for API requests. Defaults to `/api` for same-origin proxy or production deployment. |
-| `REACT_APP_SOCKET_URL` | Optional | Inferred from API URL | **Public** | Socket.IO server URL. In development without `REACT_APP_API_URL`, defaults to port 5000. |
-
-> [!CAUTION]
-> **Client-Side Variables Are Public**: Values defined in `client/.env` are bundled directly into public JavaScript assets and can be inspected by any visitor. Never place secrets, database URIs, or private API keys in `REACT_APP_*` variables.
+The migration accepts `REACT_APP_API_URL` and `REACT_APP_SOCKET_URL` as fallbacks. Rename them to the corresponding `VITE_` names when updating deployment configuration. Vite embeds `VITE_` values in public assets. Keep credentials and private keys in server configuration.
 
 ---
 
@@ -335,27 +335,30 @@ Run these commands from the repository root:
 |---|---|
 | `npm run dev` | Starts both backend server and frontend client concurrently in watch mode. |
 | `npm run server` | Starts the Express server using Node's native watcher (`node --watch server/index.js`). |
-| `npm run client` | Starts the React development server via `cd client && npm start`. |
+| `npm run client` | Starts the Vite development server for the client. |
 | `npm run build` | Compiles the production React application bundle into `client/build/`. |
 | `npm start` | Launches the production Express server (`node server/index.js`). |
-| `npm test` | Runs the 5 backend integration test suites using Jest (`--runInBand --detectOpenHandles`). |
-| `npm run test:client` | Runs frontend unit and workflow tests using React Testing Library (`--watchAll=false`). |
+| `npm test` | Runs backend suites using Jest (`--runInBand --detectOpenHandles`). |
+| `npm run test:client` | Runs frontend unit and workflow tests once using Vitest and React Testing Library. |
 | `npm run test:all` | Executes both backend and frontend test suites sequentially. |
 | `npm run lint` | Executes ESLint across the frontend source with zero warnings permitted (`--max-warnings=0`). |
+| `npm run typecheck` | Checks TypeScript modules and the shared, typed donation status helper. |
+| `npm run format:check` | Checks formatting of the TypeScript modules and shared contracts. |
 | `npm run check:server` | Validates JavaScript syntax across all server and operator files using `node --check`. |
 | `npm run admin:create` | Interactive CLI tool to provision an initial administrator account. |
-| `npm run install-all` | Convenience command to run `npm install` in root and `client/`. |
+| `npm run install-all` | Installs both package trees from their committed lockfiles with `npm ci`. |
 
 ### Client Scripts (`client/package.json`)
 Run these commands within the `client/` directory:
 
 | Command | Action |
 |---|---|
-| `npm start` | Starts the Webpack dev server on `http://localhost:3000`. |
+| `npm start` | Starts the Vite dev server on `http://localhost:3000`. |
 | `npm run build` | Builds optimized production static files into `build/`. |
-| `npm test` | Launches the interactive Jest test runner. |
+| `npm test` | Runs frontend tests once with Vitest. |
 | `npm run lint` | Runs ESLint on `src/` (`--max-warnings=0`). |
-| `npm run eject` | Ejects Create React App configuration (irreversible). |
+| `npm run test:watch` | Runs frontend tests in watch mode. |
+| `npm run preview` | Serves the built frontend locally on port 3000. |
 
 ---
 
@@ -367,7 +370,11 @@ The automated test infrastructure is isolated from production systems:
 - **External Mocking**: Outbound SMTP and Twilio integrations are disabled during tests.
 - **Realistic Concurrency**: The test suite validates concurrent claims, edit-versus-claim collisions, pickup-versus-cancellation collisions, and refresh token replay attacks.
 
-### Verified Test Results (16 October 2026 Audit)
+### Verification reports
+
+See the [cumulative development report](docs/v2/DEVELOPMENT_PROGRESS.md) for the current results.
+
+#### Historical results from 16 October 2026
 As recorded in `docs/verification/results.json` and `docs/IMPLEMENTATION_REPORT.md`:
 
 | Quality Check | Execution Command | Result | Details |
@@ -381,8 +388,7 @@ As recorded in `docs/verification/results.json` and `docs/IMPLEMENTATION_REPORT.
 | **Docker Build** | `docker build -t foodshare:local .` | **Passed** | Multi-stage image built successfully with non-root runtime. |
 | **Runtime Audit** | `npm audit --omit=dev` | **0 Vulnerabilities** | Zero known vulnerabilities across both backend and client runtime dependencies. |
 
-> [!NOTE]
-> **Development Tool Advisories**: Running `npm audit` without `--omit=dev` reports advisories originating in Create React App 5 and Jest development-time dependencies. Production runtime dependencies are completely clean. Do not run `npm audit fix --force`, as it introduces breaking downgrades.
+
 
 ---
 
@@ -397,22 +403,25 @@ All API routes are served under the `/api` prefix. Authenticated endpoints requi
 - `GET /api/stats/public` — Aggregated public metrics (active donors, active recipients, total donations, completed count, success rate).
 
 ### Authentication (`/api/auth`)
-- `POST /api/auth/register` — Register a new account (`role`: `donor` or `recipient`). Returns user profile, access token, and refresh token.
-- `POST /api/auth/login` — Authenticate with email and password. Protected by brute-force rate limiter.
-- `POST /api/auth/refresh` — Exchange a valid refresh token for a new access token and rotated refresh token.
-- `POST /api/auth/logout` — Revoke stored refresh token and invalidate session.
+- Browser authentication POST and DELETE requests require an approved `Origin` and `X-FoodShare-CSRF: 1`.
+- `POST /api/auth/register` — Submit donor or recipient registration. Returns a generic 202 and requires email verification.
+- `POST /api/auth/{verify-email,resend-verification,forgot-password,reset-password}` — Email verification and recovery. The verify and reset endpoints consume a one-time token and accept the new password.
+- `POST /api/auth/login` — Sign in with verified email and password. Administrators also send an authenticator `code`.
+- `POST /api/auth/refresh` — Rotate the HttpOnly refresh cookie and issue a new access token.
+- `POST /api/auth/logout` — Revoke the cookie's device session.
+- `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id`, `POST /api/auth/logout-all` — List or revoke owned devices using bearer authentication.
 
 ### Donations (`/api/donations`)
-- `GET /api/donations` — List available donations with query filters (`page`, `limit`, `category`, `status`, `search`, `lat`, `lng`, `distance`).
+- `GET /api/donations` — List donations with query filters (`page`, `limit`, `foodType`, `status`, `search`, `latitude`, `longitude`, `maxDistance` in miles).
 - `POST /api/donations` — Create a new donation listing (*Donor or Admin*). Validates cross-field dates and units.
-- `POST /api/donations/upload` — Upload donation photo (*Authenticated*). Validates image file signatures and size.
-- `GET /api/donations/:id` — Retrieve donation details. Public views omit claimant details and contact phone numbers.
-- `PUT /api/donations/:id` — Update listing details (*Owner or Admin*). Blocked if listing is already claimed.
-- `DELETE /api/donations/:id` — Delete donation (*Owner or Admin*). Dispatches notifications if claimed.
+- `POST /api/donations/upload` — Upload a donation photo (*Donor or Admin*). Validates image file signatures and size.
+- `GET /api/donations/:id` — Retrieve donation details. Public views show an approximate location. The donor, claimant and administrator can see the exact pickup information.
+- `PUT /api/donations/:id` — Update an available listing (*Owner*).
+- `DELETE /api/donations/:id` — Delete an eligible unclaimed or cancelled listing (*Owner*). Administrators have a separate moderation endpoint.
 - `POST /api/donations/:id/claim` — Atomically claim an available donation (*Recipient or Admin*).
-- `POST /api/donations/:id/pickup` — Mark donation as picked up (*Claimant, Owner, or Admin*). Requires active pickup window.
-- `POST /api/donations/:id/complete` — Confirm final distribution completion (*Claimant or Admin*).
-- `POST /api/donations/:id/cancel` — Cancel listing (*Owner or Admin*). Permitted only prior to physical pickup.
+- `POST /api/donations/:id/pickup` — Mark a donation as picked up (*Claimant*). Requires the active pickup window and unexpired food.
+- `POST /api/donations/:id/complete` — Confirm final distribution completion (*Claimant*).
+- `POST /api/donations/:id/cancel` — Cancel an available or claimed listing (*Owner*) before physical pickup.
 
 ### User Profiles & Management (`/api/users`)
 - `GET /api/users/profile` — Get authenticated user profile.
@@ -425,13 +434,14 @@ All API routes are served under the `/api` prefix. Authenticated endpoints requi
 - `GET /api/users/nearby-recipients` — Geospatial proximity query for recipients within radius (*Donor or Admin*).
 
 ### Community Requests (`/api/requests`)
-- `GET /api/requests` — Paginated community food requests (*Authenticated*).
+- `GET /api/requests` — Paginated community food requests with optional `request` ID filter (*Authenticated*).
 - `POST /api/requests` — Create a food request (*Recipient or Admin*).
 - `POST /api/requests/:id/commit` — Atomically commit supplies to fulfill a request (*Donor or Admin*).
-- `PATCH /api/requests/:id/status` — Confirm receipt or cancel request (*Request Owner or Admin*).
+- `POST /api/requests/:id/reopen` — Reopen a committed request (*Request owner or current committer*).
+- `PATCH /api/requests/:id/status` — Confirm receipt or cancel request (*Request owner*).
 
 ### Notifications (`/api/notifications`)
-- `GET /api/notifications` — Retrieve the latest 100 owned notifications and total unread count.
+- `GET /api/notifications` — Retrieve owned notifications by `page` and `limit` (default 100), with the total unread count across pages.
 - `PATCH /api/notifications/read-all` — Mark all owned notifications as read.
 - `PATCH /api/notifications/:id/read` — Mark a single notification as read.
 - `DELETE /api/notifications/:id` — Delete an owned notification.
@@ -451,34 +461,9 @@ All API routes are served under the `/api` prefix. Authenticated endpoints requi
 
 ## Security & Hardening
 
-The application incorporates defense-in-depth security principles:
+FoodShare combines per-device JWT sessions, rotating HttpOnly refresh cookies, verified email, administrator TOTP, origin checks, owned resource permissions and upload ownership. API responses minimize private data. Uploads are decoded and re-encoded, and authenticated WebSocket connections receive only server-assigned notifications.
 
-1. **Dual-Token Authentication with Session Invalidation**:
-   - Access tokens expire after 15 minutes.
-   - Refresh tokens are cryptographically hashed using SHA-256 before storage in MongoDB.
-   - Tokens include a unique `jti` (JWT ID) to detect replay attempts.
-   - User models track `sessionVersion`. Any password change, account deactivation, or logout revokes all existing sessions across devices.
-2. **Password Security**:
-   - Hashed using `bcryptjs` with a cost factor of 12.
-   - Enforces length requirements (8 to 72 characters) to prevent bcrypt truncation vulnerabilities.
-3. **Role-Based Authorization & Resource Ownership**:
-   - Middleware enforces strict boundaries: `requireDonor`, `requireRecipient`, `requireAdmin`.
-   - Modifying or deleting donations verifies ownership on the server; administrators can moderate with audited participant notifications.
-4. **Input Validation & Injection Defense**:
-   - `express-mongo-sanitize` strips `$` and `.` prefixes from inputs to prevent NoSQL query injection.
-   - Comprehensive request schemas validated via `express-validator`.
-   - Search parameters escape special regex characters to prevent ReDoS (Regular Expression Denial of Service).
-5. **Rate Limiting & DoS Mitigation**:
-   - Dedicated authentication rate limiter: 30 failed attempts per 15-minute window for login, register, refresh, and password changes.
-   - Global API rate limiter: 600 requests per 15 minutes in production (2,000 in development).
-   - Strict body size limits: JSON payloads capped at 256 KB, URL-encoded bodies capped at 32 KB.
-6. **Upload Hardening**:
-   - File uploads inspect binary magic bytes to verify genuine image signatures (PNG, JPEG, WebP) rather than relying on file extensions or client-sent MIME headers.
-   - Uploaded files are assigned random names and served with `Content-Security-Policy: default-src 'none'`.
-7. **HTTP Security Headers**:
-   - `Helmet` configures strict Content Security Policy (CSP), frame denial (`frameAncestors: ["'none'"]`), and object restriction.
-   - `X-Powered-By` header is disabled.
-   - CORS enforces strict origin checking against `CLIENT_URL`.
+Phase 3 changes the sign-in and deployment requirements for existing accounts. Follow the [security rollout](docs/v2/03_SECURITY_HARDENING.md) and [deployment runbook](docs/DEPLOYMENT.md).
 
 ---
 
@@ -518,9 +503,9 @@ Before taking the platform live, consult [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md
 
 For complete architectural details, review the [Implementation Report](docs/IMPLEMENTATION_REPORT.md):
 - **Courier & Route Logistics**: There is no independent volunteer courier role or real-time GPS routing. All fulfillment is coordinated directly between donors and recipients.
-- **Asynchronous Outbox**: Outbound email and SMS notifications operate on a best-effort asynchronous dispatch model following database transactions. High-volume deployments should introduce a persistent job queue (e.g., BullMQ / Redis) for guaranteed delivery.
+- **Delivery Durability.** Provider work and notification writes are best effort after the listing or request changes. The application does not have a transactional outbox or persistent retry queue.
 - **Single-Process State**: In-memory rate limiting and Socket.IO rooms operate per Node.js process. Multi-instance horizontal scaling requires a Redis adapter for Socket.IO and a shared rate-limiting store.
-- **Client Token Storage**: Refresh tokens are stored in browser `localStorage` for compatibility with the current frontend architecture. A migration to secure, `httpOnly`, `SameSite` cookies is planned.
+- **Browser compatibility.** Cross-site cookie deployments depend on browser policy. Same-site HTTPS is the default topology.
 - **Geocoding Fallback**: In the absence of a configured `GOOGLE_MAPS_API_KEY`, unknown addresses remain unmapped rather than receiving synthetic coordinates.
 
 ---

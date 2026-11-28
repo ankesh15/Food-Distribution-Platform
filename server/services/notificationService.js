@@ -1,8 +1,8 @@
 const Notification = require('../models/Notification');
-async function notify(req, users, title, message, donationId) {
+async function notify(req, users, title, message, donationId, requestId) {
   const ids = [...new Set(users.filter(Boolean).map(String))];
   try {
-    const records = await Notification.insertMany(ids.map(user => ({ user, title, message, donationId })));
+    const records = await Notification.insertMany(ids.map(user => ({ user, title, message, donationId, requestId })));
     records.forEach(record => req.app.get('io')?.to(`user-${record.user}`).emit('notification', record));
   } catch (error) {
     console.error('Notification persistence failed:', error.name);

@@ -12,3 +12,13 @@ test('production requires independent signing keys', () => {
 test('production accepts strong independent signing configuration', () => {
   expect(check({ JWT_SECRET: 'access-key-for-test-at-least-32-bytes', JWT_REFRESH_SECRET: 'independent-refresh-key-at-least-32-bytes' }).status).toBe(0);
 });
+test('production validates exact origins and secure host-only cookie settings', () => {
+  const run = clientUrl => spawnSync(process.execPath, ['-e', `const { refreshCookie, cookieOptions } = require('./server/config/httpSecurity');
+    process.stdout.write(JSON.stringify({ refreshCookie, cookieOptions }));`], {
+    cwd: require('path').join(__dirname, '../..'), env: { ...process.env, NODE_ENV: 'production', CLIENT_URL: clientUrl }, encoding: 'utf8'
+  });
+  for (const url of ['', 'https://example.org/path', 'http://example.org', 'https://*.example.org']) expect(run(url).status).toBe(1);
+  const verified = run('https://example.org');
+  expect(verified.status).toBe(0);
+  expect(JSON.parse(verified.stdout)).toEqual({ refreshCookie: '__Host-foodshare-refresh', cookieOptions: { secure: true, httpOnly: true, sameSite: 'lax', path: '/' } });
+});

@@ -4,7 +4,8 @@ const NodeGeocoder = require('node-geocoder');
 const geocoder = NodeGeocoder({
   provider: 'google',
   apiKey: process.env.GOOGLE_MAPS_API_KEY,
-  formatter: null
+  formatter: null,
+  fetch: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(4000) })
 });
 
 // Geocode address to coordinates
@@ -27,7 +28,7 @@ const geocodeAddress = async (address) => {
 
     throw new Error('No geocoding results found');
   } catch (error) {
-    console.error('Geocoding error:', error);
+    console.error('Geocoding error:', error.name);
     throw new Error('Failed to geocode address');
   }
 };
@@ -60,7 +61,7 @@ const reverseGeocode = async (latitude, longitude) => {
 
     throw new Error('No reverse geocoding results found');
   } catch (error) {
-    console.error('Reverse geocoding error:', error);
+    console.error('Reverse geocoding error:', error.name);
     throw new Error('Failed to reverse geocode coordinates');
   }
 };
@@ -118,4 +119,4 @@ module.exports = {
   calculateDistance,
   formatAddress,
   parseAddress
-}; 
+};

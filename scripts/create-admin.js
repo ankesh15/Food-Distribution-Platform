@@ -3,6 +3,7 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const readline = require('readline/promises');
 const User = require('../server/models/User');
+const { hasAdminKey } = require('../server/services/adminMfa');
 function passwordPrompt() {
   if (!process.stdin.isTTY) throw new Error('Run this command in an interactive terminal');
   process.stdout.write('New admin password (8–72 bytes, hidden): ');
@@ -30,16 +31,26 @@ function passwordPrompt() {
 }
 (async () => {
   if (!process.env.MONGODB_URI) throw new Error('Set MONGODB_URI before creating an administrator');
+  const enrolling = process.argv.includes('--enroll-existing');
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
   const email = (await prompt.question('Admin email: ')).trim().toLowerCase();
-  const firstName = (await prompt.question('First name: ')).trim();
-  const lastName = (await prompt.question('Last name: ')).trim();
+  const firstName = enrolling ? undefined : (await prompt.question('First name: ')).trim();
+  const lastName = enrolling ? undefined : (await prompt.question('Last name: ')).trim();
   prompt.close();
-  const password = await passwordPrompt();
-  if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) throw new Error('Use a password between 8 and 72 UTF-8 bytes');
+  if (!hasAdminKey(email)) throw new Error('Configure this account in ADMIN_TOTP_KEYS before provisioning it');
+  const password = enrolling ? undefined : await passwordPrompt();
+  if (!enrolling && (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72)) throw new Error('Use at least 8 characters and at most 72 UTF-8 bytes');
   await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
   await User.init();
+  if (enrolling) {
+    const result = await User.updateOne({ email, role: 'admin', isActive: true }, {
+      $set: { isVerified: true }, $unset: { adminTotpStep: 1, refreshToken: 1 }, $inc: { tokenVersion: 1, __v: 1 }
+    });
+    if (!result.matchedCount) throw new Error('No active administrator exists for this email');
+    console.log('Existing administrator enrolled. Prior sessions were invalidated.');
+    return;
+  }
   if (await User.exists({ email })) throw new Error('An account with this email already exists. No changes made.');
-  await User.create({ email, password, role: 'admin', profile: { firstName, lastName } });
+  await User.create({ email, password, role: 'admin', isVerified: true, profile: { firstName, lastName } });
   console.log('Administrator created. Sign in through the application.');
 })().catch(error => { console.error(error.name === 'MongoServerError' ? 'Database operation failed' : error.message); process.exitCode = 1; }).finally(() => mongoose.disconnect());

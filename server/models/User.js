@@ -13,7 +13,8 @@ const userSchema = new mongoose.Schema({
   password: {
     type: String,
     required: true,
-    minlength: 6
+    minlength: 6,
+    select: false
   },
   role: {
     type: String,
@@ -67,7 +68,8 @@ const userSchema = new mongoose.Schema({
     maxDistance: {
       type: Number,
       default: 50 // miles
-    }
+    },
+    shareNearby: { type: Boolean, default: false }
   },
   isVerified: {
     type: Boolean,
@@ -82,8 +84,12 @@ const userSchema = new mongoose.Schema({
   },
   tokenVersion: { type: Number, default: 0 },
   refreshToken: {
-    type: String
-  }
+    type: String,
+    select: false
+  },
+  verification: { type: new mongoose.Schema({ hash: String, expiresAt: Date, issuedAt: Date }, { _id: false }), select: false },
+  recovery: { type: new mongoose.Schema({ hash: String, expiresAt: Date, issuedAt: Date }, { _id: false }), select: false },
+  adminTotpStep: { type: Number, select: false }
 }, {
   timestamps: true,
   optimisticConcurrency: true
@@ -91,6 +97,8 @@ const userSchema = new mongoose.Schema({
 
 // Index for geospatial queries
 userSchema.index({ "profile.location": "2dsphere" });
+userSchema.index({ 'verification.hash': 1 }, { sparse: true });
+userSchema.index({ 'recovery.hash': 1 }, { sparse: true });
 
 // Text index for search
 userSchema.index({ "profile.firstName": "text", "profile.lastName": "text", "email": "text", "profile.organization": "text" });
@@ -114,13 +122,11 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
 };
 
 // Method to get public profile (without sensitive data)
-userSchema.methods.getPublicProfile = function() {
-  const userObject = this.toObject();
-  delete userObject.password;
-  delete userObject.refreshToken;
-  delete userObject.tokenVersion;
-  return userObject;
+const redactCredentials = (doc, value) => {
+  for (const key of ['password', 'refreshToken', 'tokenVersion', 'verification', 'recovery', 'adminTotpStep', '__v']) delete value[key];
+  return value;
 };
+userSchema.methods.getPublicProfile = function() { return redactCredentials(this, this.toObject()); };
 
 // Virtual for full name
 userSchema.virtual('fullName').get(function() {
@@ -128,6 +134,6 @@ userSchema.virtual('fullName').get(function() {
 });
 
 // Ensure virtual fields are serialized
-userSchema.set('toJSON', { virtuals: true });
+userSchema.set('toJSON', { virtuals: true, transform: redactCredentials });
 
 module.exports = mongoose.model('User', userSchema);

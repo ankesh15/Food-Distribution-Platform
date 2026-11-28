@@ -4,6 +4,10 @@ const Donation = require('../models/Donation');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const { sendPickupReminder } = require('../services/emailService');
 const { sendPickupReminderSMS } = require('../services/smsService');
+const { notify, emitLifecycle } = require('../services/notificationService');
+const audit = require('../services/securityAudit');
+const { disconnectUser } = require('../services/sessions');
+const { openWindow } = require('../utils/donationStatus');
 
 const { listValidation, applyStatus, escapeRegex, validId } = require('../middleware/validation');
 const router = express.Router();
@@ -89,7 +93,7 @@ router.get('/stats', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get stats error:', error);
+    console.error('Get stats error:', error.name);
     res.status(500).json({ message: 'Failed to get statistics' });
   }
 });
@@ -115,7 +119,7 @@ router.get('/users', listValidation, async (req, res) => {
 
     const users = await User.find(query)
       .select('-password -refreshToken')
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .limit(parseInt(limit))
       .skip((parseInt(page) - 1) * parseInt(limit));
 
@@ -129,7 +133,7 @@ router.get('/users', listValidation, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get users error:', error);
+    console.error('Get users error:', error.name);
     res.status(500).json({ message: 'Failed to get users' });
   }
 });
@@ -160,7 +164,7 @@ router.get('/users/:id', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get user details error:', error);
+    console.error('Get user details error:', error.name);
     res.status(500).json({ message: 'Failed to get user details' });
   }
 });
@@ -179,7 +183,7 @@ router.patch('/users/:id/status', async (req, res) => {
     if (target.role === 'admin') return res.status(403).json({ message: 'Administrator accounts require operator management' });
     const user = await User.findOneAndUpdate(
       { _id: req.params.id, role: { $ne: 'admin' } },
-      { $set: { isActive, refreshToken: null }, $inc: { tokenVersion: 1 } },
+      { $set: { isActive }, $unset: { refreshToken: 1, recovery: 1, verification: 1 }, $inc: { tokenVersion: 1, __v: 1 } },
       { new: true }
     ).select('-password -refreshToken');
 
@@ -187,14 +191,15 @@ router.patch('/users/:id/status', async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    req.app.get('io')?.in(`user-${user._id}`).disconnectSockets(true);
+    disconnectUser(req, user._id);
+    audit(req, isActive ? 'account_activation' : 'account_deactivation', 'success', { target: user._id });
     res.json({
       message: `User ${isActive ? 'activated' : 'deactivated'} successfully`,
       user
     });
 
   } catch (error) {
-    console.error('Update user status error:', error);
+    console.error('Update user status error:', error.name);
     res.status(500).json({ message: 'Failed to update user status' });
   }
 });
@@ -211,6 +216,7 @@ router.get('/donations', listValidation, async (req, res) => {
       recipient,
       dateFrom,
       dateTo,
+      search,
       sortBy = 'createdAt',
       sortOrder = 'desc'
     } = req.query;
@@ -221,6 +227,10 @@ router.get('/donations', listValidation, async (req, res) => {
     if (foodType) query.foodType = foodType;
     if (donor) query.donor = donor;
     if (recipient) query['claimedBy.recipient'] = recipient;
+    if (search?.trim()) {
+      const term = escapeRegex(search.trim());
+      (query.$and ??= []).push({ $or: ['title', 'description', 'location.address.city'].map(field => ({ [field]: { $regex: term, $options: 'i' } })) });
+    }
 
     if (dateFrom || dateTo) {
       query.createdAt = {};
@@ -228,8 +238,7 @@ router.get('/donations', listValidation, async (req, res) => {
       if (dateTo) query.createdAt.$lte = new Date(dateTo);
     }
 
-    const sortOptions = {};
-    sortOptions[sortBy] = sortOrder === 'desc' ? -1 : 1;
+    const sortOptions = { [sortBy]: sortOrder === 'desc' ? -1 : 1, _id: -1 };
 
     const donations = await Donation.find(query)
       .sort(sortOptions)
@@ -248,7 +257,7 @@ router.get('/donations', listValidation, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Get admin donations error:', error);
+    console.error('Get admin donations error:', error.name);
     res.status(500).json({ message: 'Failed to get donations' });
   }
 });
@@ -257,8 +266,8 @@ router.get('/donations', listValidation, async (req, res) => {
 router.get('/donations/:id', async (req, res) => {
   try {
     const donation = await Donation.findById(req.params.id)
-      .populate('donor', 'profile.firstName profile.lastName profile.organization email phone')
-      .populate('claimedBy.recipient', 'profile.firstName profile.lastName profile.organization email phone');
+      .populate('donor', 'profile.firstName profile.lastName profile.organization email profile.phone')
+      .populate('claimedBy.recipient', 'profile.firstName profile.lastName profile.organization email profile.phone');
 
     if (!donation) {
       return res.status(404).json({ message: 'Donation not found' });
@@ -267,7 +276,7 @@ router.get('/donations/:id', async (req, res) => {
     res.json({ donation });
 
   } catch (error) {
-    console.error('Get donation details error:', error);
+    console.error('Get donation details error:', error.name);
     res.status(500).json({ message: 'Failed to get donation details' });
   }
 });
@@ -275,19 +284,20 @@ router.get('/donations/:id', async (req, res) => {
 // Delete donation (admin override) — uses findByIdAndDelete (Mongoose 7 compat)
 router.delete('/donations/:id', async (req, res) => {
   try {
-    const donation = await Donation.findById(req.params.id);
+    const donation = await Donation.findByIdAndDelete(req.params.id);
 
     if (!donation) {
       return res.status(404).json({ message: 'Donation not found' });
     }
 
-    await Donation.findByIdAndDelete(req.params.id);
-    await require('../services/notificationService').notify(req, [donation.donor, donation.claimedBy?.recipient], 'Listing removed', `“${donation.title}” was removed by an administrator.`);
+    await notify(req, [donation.donor, donation.claimedBy?.recipient], 'Listing removed', `“${donation.title}” was removed by an administrator.`);
+    emitLifecycle(req, 'donation-removed', donation);
+    audit(req, 'donation_removal', 'success', { target: donation._id });
 
     res.json({ message: 'Donation deleted successfully' });
 
   } catch (error) {
-    console.error('Delete donation error:', error);
+    console.error('Delete donation error:', error.name);
     res.status(500).json({ message: 'Failed to delete donation' });
   }
 });
@@ -299,44 +309,45 @@ router.post('/reminders/inactive-users', (req, res) => res.status(501).json({ me
 router.post('/reminders/pickup', async (req, res) => {
   try {
     const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
 
     const donationsNeedingReminders = await Donation.find({
       status: 'claimed',
+      ...openWindow(today),
       'pickupWindow.startTime': {
         $gte: today,
         $lte: tomorrow
       }
-    }).populate('claimedBy.recipient', 'email profile preferences');
+    }).populate('claimedBy.recipient', 'email profile preferences isActive');
 
     let dispatched = 0;
+    const channels = { email: { accepted: 0, notAccepted: 0 }, sms: { accepted: 0, notAccepted: 0 } };
     for (const donation of donationsNeedingReminders) {
-      if (donation.claimedBy?.recipient) {
-        const recipient = donation.claimedBy.recipient;
-        try {
-          if (recipient.preferences?.emailNotifications !== false) {
-            const sent = await sendPickupReminder(donation, recipient);
-            if (sent) dispatched++;
-          }
-          if (recipient.preferences?.smsNotifications && recipient.profile?.phone) {
-            await sendPickupReminderSMS(recipient, donation);
-          }
-        } catch (err) {
-          console.error(`Failed to send reminder for donation ${donation._id}:`, err.message);
-        }
+      const recipient = donation.claimedBy?.recipient;
+      if (!recipient?.isActive) continue;
+      let emailAccepted = false;
+      let smsAccepted = false;
+      if (recipient.preferences?.emailNotifications !== false) {
+        emailAccepted = Boolean(await sendPickupReminder(donation, recipient));
+        channels.email[emailAccepted ? 'accepted' : 'notAccepted']++;
       }
+      if (recipient.preferences?.smsNotifications && recipient.profile?.phone) {
+        smsAccepted = Boolean(await sendPickupReminderSMS(recipient, donation));
+        channels.sms[smsAccepted ? 'accepted' : 'notAccepted']++;
+      }
+      if (emailAccepted || smsAccepted) dispatched++;
     }
 
-    console.log(`Dispatched pickup reminders for ${dispatched} donations`);
+    audit(req, 'pickup_reminders', 'completed');
 
     res.json({
-      message: `Pickup reminders sent for ${dispatched} donations`,
-      count: dispatched
+      message: `Providers accepted pickup reminders for ${dispatched} donations`,
+      count: dispatched,
+      channels
     });
 
   } catch (error) {
-    console.error('Send pickup reminders error:', error);
+    console.error('Send pickup reminders error:', error.name);
     res.status(500).json({ message: 'Failed to send pickup reminders' });
   }
 });

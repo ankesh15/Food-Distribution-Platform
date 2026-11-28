@@ -6,6 +6,7 @@ const schema = new mongoose.Schema({
   foodType: { type: String, enum: ['prepared', 'fresh', 'canned', 'frozen', 'baked', 'dairy', 'produce', 'meat', 'pantry', 'other'], default: 'other' },
   quantity: { type: String, required: true, trim: true, maxlength: 80 },
   location: { type: String, required: true, trim: true, maxlength: 200 },
+  publicArea: { type: String, trim: true, maxlength: 100 },
   urgency: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' },
   status: { type: String, enum: ['open', 'committed', 'filled', 'cancelled'], default: 'open' },
   committedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }

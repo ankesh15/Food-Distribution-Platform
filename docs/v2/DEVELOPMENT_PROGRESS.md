@@ -1,0 +1,88 @@
+# FoodShare development progress
+
+This report records completed phases in chronological order. See the [repository development instructions](../../AGENTS.md) for the required contents of each entry.
+
+## 2026-11-26 · Development instructions
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | The repository had no `AGENTS.md` or cumulative development report under `docs/v2/`. |
+| Changes implemented | Established permanent development rules and started this report. |
+| Files created, modified or removed | Created `AGENTS.md` and `docs/v2/DEVELOPMENT_PROGRESS.md`. |
+| Reasons for important changes | Root-level instructions give future sessions a consistent starting point. The cumulative report preserves phase history, verification results and pending work. |
+| Security implications | The instructions require secret protection, server-side access controls and isolated databases. Runtime security behavior was unchanged. |
+| Database migration requirements | None. |
+| Environment configuration changes | None. |
+| Commands executed | Used `git status --short --untracked-files=all`, `ls -la`, `rg --files`, `rg -n`, `head`, `sed` and `cat` to inspect the workspace, documentation, manifests and relevant source. Used `python3` and `git status --short --untracked-files=all` to verify the documentation. |
+| Actual test results | Documentation checks passed for required rules and report fields, relative links, and whitespace. Application tests were skipped because this phase changed documentation only. |
+| Remaining issues and blockers | The production-readiness baseline is pending. |
+| Manual verification steps | Open `AGENTS.md` from the repository root, follow its progress-report link and confirm that the phase entry is present. |
+| Recommended next phase | Establish a production-readiness baseline by reviewing current architecture, security controls, data workflows, tests and deployment, and verifying findings against the existing reports. Start after user authorization. |
+
+## 2026-11-26 · Phase 1 technical audit
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | 31 current findings and gaps, including five high-severity items. Priorities include runtime advisories, allergen declarations, location privacy and claims that outlive their pickup window. |
+| Changes implemented | Recorded the current technical and security baseline, workflow inventory and prioritized remediation backlog. |
+| Files created, modified or removed | Created [technical audit](01_PROJECT_AUDIT.md), [security findings](01_SECURITY_FINDINGS.md), [feature inventory](01_FEATURE_INVENTORY.md), [implementation backlog](01_IMPLEMENTATION_BACKLOG.md) and [Phase 1 progress and verification](PROGRESS.md). Appended this cumulative entry. No files removed. |
+| Reasons for important changes | Current source and isolated test observations reconcile historical fixes and give each remaining issue evidence and acceptance criteria. |
+| Security implications | Backend package advisories and exact location visibility need review before public launch. Package-level advisories are recorded with their verified scope. |
+| Database migration requirements | None for Phase 1. Future data and index changes require reviewed plans and separate approval. |
+| Environment configuration changes | None. Local test database, accounts, signing settings, browser and uploads were disposable. |
+| Commands executed | Source and history inspections, server syntax/lint, backend and client suites, production build, four npm audits, local image build and a synthetic API/Chrome probe. Details in [Phase 1 progress](PROGRESS.md#commands-and-observed-results). |
+| Actual test results | 71 backend and 16 frontend tests passed. Syntax, lint, production bundle, local Docker build and the final API/Chrome probe passed. npm found affected packages in all four dependency scopes. |
+| Remaining issues and blockers | Production infrastructure, provider delivery, existing data quality, load and full browser/accessibility coverage remain unverified. All remediation is open. |
+| Manual verification steps | Follow each finding's test steps and the [local review sequence](PROGRESS.md#manual-review-sequence) using synthetic data and mocked integrations. |
+| Recommended next phase | Phase 2 starts with the [P0 launch blockers](01_IMPLEMENTATION_BACKLOG.md#p0--before-public-launch) after authorization. |
+
+## 2026-11-26 · Phase 2 functional fixes
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | Elapsed claims stayed active, malformed optional fields could return 500, old unread items were inaccessible, commitments could not be released and a protected-route logout could redirect to sign-in. The work also addressed confirmed radius, moderation and state synchronization gaps. |
+| Changes implemented | Repaired donation lifecycle and allergen validation, session handling, nearby discovery and request release. Fixed notification pagination and navigation, moderation races, reminder reporting and frontend feedback. Patched runtime package advisories within current dependency ranges. |
+| Files created, modified or removed | Created the [functional fixes report](02_FUNCTIONAL_FIXES.md) and small client/server helpers and a notification test. Updated frontend, backend, tests, lockfiles, current documentation and the [backlog](01_IMPLEMENTATION_BACKLOG.md). The report lists the files. No files removed. |
+| Reasons for important changes | Align server eligibility and UI status using existing dates and atomic writes. Preserve existing JWT and role contracts. Use optional request references so existing notification records remain readable. |
+| Security implications | Runtime npm audits cleared. Account requests remain bound to their original browser session. Public and recipient location visibility and browser credential architecture remain active backlog items. |
+| Database migration requirements | None. Expiry is derived from stored timestamps and new notification references are optional. No existing database was connected. |
+| Environment configuration changes | None. Verification used synthetic accounts, isolated data, temporary uploads and disabled or mocked providers. |
+| Commands executed | Server syntax, backend and client Jest suites, lint, frontend build, four npm audits, Docker build and a local API and Chrome probe. [Detailed commands and outcomes](02_FUNCTIONAL_FIXES.md#commands-and-actual-results) |
+| Actual test results | 83 backend and 31 frontend tests passed. Lint, syntax, production client build, Docker build and the final local browser probe passed. Both runtime npm audits reported zero findings. |
+| Remaining issues and blockers | Precise location policy, durable sends and reminder deduplication, moderation history, development-tool advisories and production verification remain open. |
+| Manual verification steps | Use the fixture workflows in the [functional fixes report](02_FUNCTIONAL_FIXES.md#remaining-issues-and-manual-verification), including missed pickup, inbox pages, two tabs and a phone viewport. |
+| Recommended next phase | Dedicated security and reliability, starting with location privacy and durable notification delivery after authorization. |
+
+## 2026-11-28 · Phase 3 security hardening
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | Browser-stored JWTs, single account refresh state, absent account verification/recovery and MFA, precise location exposure, signature-only uploads and incomplete socket controls. |
+| Changes implemented | Added cookie-backed per-device sessions, verification and recovery, operator-managed TOTP, exact origin and CSRF requirements, privacy projections, safe upload ownership, socket enforcement and sanitized security events. |
+| Files created, modified or removed | Created the [security hardening report](03_SECURITY_HARDENING.md), [threat model](03_THREAT_MODEL.md), browser account/device UI, security services and models and regression fixtures. Updated existing app code, CI, documentation, examples and backend dependency lockfile. No files removed. |
+| Reasons for important changes | Separate credential and resource trust boundaries, preserve atomic donor/recipient workflows and limit precise personal data to authorized parties. |
+| Security implications | Legacy sessions must sign in again. Accounts without verified email must verify first. Admins need enrolled authenticator keys. Public readers see coarse location data. |
+| Database migration requirements | Startup initializes device/upload collections and new indexes. No required destructive data migration. Operator enrollment may update existing admin records and revoke their old sessions. No existing database was contacted. |
+| Environment configuration changes | Production requires SMTP, exact HTTPS client origins and administrator TOTP keys in addition to the existing secrets. SameSite is explicitly configurable. |
+| Commands executed | Full backend/client suites, lint, syntax, production and Docker builds, four npm audits, history scan and local HTTPS browser smoke. [Exact commands and outcomes](03_SECURITY_HARDENING.md#executed-verification) |
+| Actual test results | 91 backend and 30 frontend tests passed. Lint, syntax, production build, local Docker build and HTTPS browser smoke passed. Both runtime audits had zero findings. |
+| Remaining issues and blockers | Staging provider delivery and ingress, existing administrator enrollment, legacy image review, audit log retention, durable delivery, shared multi-instance controls and development dependency advisories. |
+| Manual verification steps | Follow the [rollout and staging checklist](03_SECURITY_HARDENING.md#deployment-changes-and-decisions) before enabling production traffic. |
+| Recommended next phase | Deployment readiness and operational reliability after authorization. |
+
+## 2026-11-28 · Phase 4 technology modernization
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | Retired CRA tooling, frontend development advisories, duplicated donation status values and missing type, formatting and image-build checks in CI. Express 5 required compatibility changes for wildcard paths, query validation and empty bodies. |
+| Changes implemented | Migrated the client to Vite and Vitest, upgraded Express to 5, adopted targeted TypeScript, consolidated donation status definitions and updated both lockfiles, tooling, Docker and CI. |
+| Files created, modified or removed | Added the [modernization report](04_TECHNOLOGY_MODERNIZATION.md), tool configs and shared contracts. Moved or replaced JSX, configuration and HTML files, removed unused CRA assets, and updated server compatibility code, tests, manifests, CI and operational docs. The phase report lists the files. |
+| Reasons for important changes | Replace the retired client pipeline while preserving the build path, routes, styling and authentication behavior. Keep focused type checks on API data and status logic. |
+| Security implications | Runtime audits and the full frontend audit reported zero entries. Phase 3 cookie, exact Origin, CSRF and authorization controls remain in effect. Backend Jest still brings 18 moderate development advisory entries. |
+| Database migration requirements | None. The same status values and database structures are used. |
+| Environment configuration changes | Same-origin defaults and port 3000 remain. Vite adds public `VITE_API_URL` and `VITE_SOCKET_URL` with legacy fallbacks and optional server-only `FOODSHARE_DEV_API_TARGET`. Node 22 LTS remains the verified line. |
+| Commands executed | Immutable npm installs, both test suites, syntax, lint, type and format checks, production and Docker builds, four audits, environment bundle checks, CI definition checks and two local Chrome probes. [Commands and outcomes](04_TECHNOLOGY_MODERNIZATION.md#verification-results) |
+| Actual test results | 91 backend and 30 frontend tests passed. Syntax, lint, type, formatting, production build, Docker build and the Vite and HTTPS Chrome probes passed. |
+| Remaining issues and blockers | Hosted CI and real staging ingress and provider delivery remain unverified. Track the Jest and ESLint development tooling and Vite's large-chunk warning. |
+| Manual verification steps | Run the [Phase 4 staging checks](04_TECHNOLOGY_MODERNIZATION.md#environment-rollout-and-open-work) with the intended deployment origins and browser targets, then verify Phase 3 operational requirements. |
+| Recommended next phase | Staging and deployment readiness, including external providers and recovery, after authorization. |

@@ -1,233 +1,139 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
-const { body, validationResult } = require('express-validator');
+const bcrypt = require('bcryptjs');
+const { randomBytes } = require('node:crypto');
+const { body } = require('express-validator');
+const rateLimit = require('express-rate-limit');
 const User = require('../models/User');
-const { authenticateToken, authenticateRefreshToken } = require('../middleware/auth');
-const { sendWelcomeEmail } = require('../services/emailService');
-const { schedule } = require('../services/backgroundJobs');
+const Session = require('../models/Session');
+const { authenticateToken } = require('../middleware/auth');
+const { cookieRequest, readRefreshCookie } = require('../config/httpSecurity');
+const { tokenHash } = require('../config/security');
+const { validate, validId } = require('../middleware/validation');
+const sessions = require('../services/sessions');
+const accountTokens = require('../services/accountTokens');
+const { verifyTotp } = require('../services/adminMfa');
+const audit = require('../services/securityAudit');
 
 const router = express.Router();
-
-const { randomUUID } = require('crypto');
-const { accessSecret, refreshSecret, tokenHash } = require('../config/security');
-const generateTokens = user => ({
-  accessToken: jwt.sign({ userId: user._id, version: user.tokenVersion || 0 }, accessSecret, { expiresIn: '15m', jwtid: randomUUID() }),
-  refreshToken: jwt.sign({ userId: user._id, version: user.tokenVersion || 0 }, refreshSecret, { expiresIn: '7d', jwtid: randomUUID() })
+const dummyHash = bcrypt.hash(randomBytes(24).toString('hex'), 12);
+const emailField = () => body('email').isString().bail().trim().toLowerCase().isLength({ max: 254 }).isEmail().withMessage('Provide a valid email address');
+const passwordField = (name = 'password', minimum = 8) => body(name).isString().bail()
+  .isLength({ min: minimum, max: 72 }).bail().custom(value => Buffer.byteLength(value, 'utf8') <= 72)
+  .withMessage(`Use a password with at least ${minimum} characters and at most 72 UTF-8 bytes`);
+const tokenField = () => body('token').isString().bail().matches(/^[A-Za-z0-9_-]{43}$/).withMessage('Invalid or expired link');
+const accountLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 12, keyGenerator: req => tokenHash(`login:${req.body.email}`),
+  skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many sign-in attempts. Try again later.' }
 });
+const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res)).catch(next);
+const verificationMessage = 'If verification is needed, a link will be sent to that address.';
+const recoveryMessage = 'If the account can be recovered, a link will be sent to that address.';
+router.param('id', validId);
+router.use((req, res, next) => req.method === 'POST' || req.method === 'DELETE' ? cookieRequest(req, res, next) : next());
 
-// Register new user
 router.post('/register', [
-  body('email')
-    .isString().isLength({ max: 254 }).isEmail()
-    .trim().toLowerCase()
-    .withMessage('Please provide a valid email'),
-  body('password')
-    .isString().isLength({ min: 8, max: 72 }).custom(value => Buffer.byteLength(value, 'utf8') <= 72)
-    .withMessage('Password must be 8 to 72 characters long'),
-  body('firstName')
-    .isString().trim()
-    .isLength({ min: 1, max: 100 })
-    .withMessage('First name is required'),
-  body('lastName')
-    .isString().trim()
-    .isLength({ min: 1, max: 100 })
-    .withMessage('Last name is required'),
-  body('role')
-    .isIn(['donor', 'recipient'])
-    .withMessage('Role must be either donor or recipient'),
-  body('address').optional().isString().trim().isLength({ max: 200 }),
-  body('phone')
-    .optional({ values: 'falsy' })
-    .matches(/^[\+]?[1-9][\d]{0,15}$/)
-    .withMessage('Please provide a valid phone number'),
-  body('organization')
-    .optional({ values: 'falsy' })
-    .isString().trim()
-    .isLength({ min: 1, max: 100 })
-    .withMessage('Organization name is required if provided')
-], async (req, res) => {
+  emailField(), passwordField(),
+  ...['firstName', 'lastName'].map(key => body(key).isString().bail().trim().isLength({ min: 1, max: 100 })),
+  body('role').isString().bail().isIn(['donor', 'recipient']),
+  body('address').optional().isString().bail().trim().isLength({ max: 200 }),
+  body('phone').optional().isString().bail().matches(/^(|[+]?[1-9][\d]{0,15})$/),
+  body('organization').optional().isString().bail().trim().isLength({ max: 100 }),
+  validate
+], asyncRoute(async (req, res) => {
+  const { email, password, role, firstName, lastName, phone, organization, address } = req.body;
   try {
-    // Check for validation errors
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ 
-        message: 'Validation failed',
-        errors: errors.array().map(({ value, ...error }) => error)
-      });
-    }
-
-    const { email, password, firstName, lastName, role, phone, organization, address } = req.body;
-
-    // Check if user already exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(409).json({ message: 'User with this email already exists' });
-    }
-
-    // Create new user
-    const user = new User({
-      email,
-      password,
-      role,
-      profile: {
-        firstName,
-        lastName,
-        phone,
-        organization,
-        address
-      }
-    });
-
-    // Generate tokens and assign before save — single DB save (BUG-18)
-    const { accessToken, refreshToken } = generateTokens(user);
-    user.refreshToken = tokenHash(refreshToken);
-    await user.save();
-
-    schedule(() => sendWelcomeEmail(user.email, user.profile.firstName));
-
-    res.status(201).json({
-      message: 'User registered successfully',
-      user: user.getPublicProfile(),
-      accessToken,
-      refreshToken
-    });
-
+    // Hash even for duplicate addresses. The unique index arbitrates concurrent submissions.
+    await User.create({ email, password, role, profile: { firstName, lastName, phone, organization, address } });
   } catch (error) {
-    // Handle concurrent registration duplicate key error (BUG-19)
-    if (error.code === 11000) {
-      return res.status(409).json({ message: 'User with this email already exists' });
-    }
-    console.error('Registration error:', error);
-    res.status(500).json({ message: 'Registration failed' });
+    if (error.code !== 11000) throw error;
   }
-});
+  accountTokens.scheduleLink(req, email, 'verify');
+  res.status(202).json({ message: verificationMessage });
+}));
 
-// Login user
 router.post('/login', [
-  body('email')
-    .isString().isLength({ max: 254 }).isEmail()
-    .trim().toLowerCase()
-    .withMessage('Please provide a valid email'),
-  body('password')
-    .isString().isLength({ min: 1, max: 72 })
-    .withMessage('Password is required')
-], async (req, res) => {
-  try {
-    // Check for validation errors
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ 
-        message: 'Validation failed',
-        errors: errors.array().map(({ value, ...error }) => error)
-      });
-    }
-
-    const { email, password } = req.body;
-
-    // Find user
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(401).json({ message: 'Invalid credentials' });
-    }
-
-    // Check if account is active
-    if (!user.isActive) {
-      return res.status(401).json({ message: 'Account is deactivated' });
-    }
-
-    // Verify password
-    const isPasswordValid = await user.comparePassword(password);
-    if (!isPasswordValid) {
-      return res.status(401).json({ message: 'Invalid credentials' });
-    }
-
-    // Generate tokens
-    const { accessToken, refreshToken } = generateTokens(user);
-
-    // Update user with refresh token and last login
-    user.refreshToken = tokenHash(refreshToken);
-    user.lastLogin = new Date();
-    await user.save();
-
-    res.json({
-      message: 'Login successful',
-      user: user.getPublicProfile(),
-      accessToken,
-      refreshToken
-    });
-
-  } catch (error) {
-    console.error('Login error:', error);
-    res.status(500).json({ message: 'Login failed' });
+  emailField(), passwordField('password', 1),
+  body('code').optional().isString().bail().matches(/^\d{6}$/),
+  validate, accountLimit
+], asyncRoute(async (req, res) => {
+  const { email, password, code } = req.body;
+  const user = await User.findOne({ email }).select('+password +adminTotpStep');
+  const matches = await bcrypt.compare(password, user ? user.password : await dummyHash);
+  const refuse = () => {
+    audit(req, 'login', 'rejected');
+    return res.status(401).json({ message: 'Invalid credentials or sign-in unavailable. Check your details and verify your email.' });
+  };
+  if (!matches || !user?.isActive || !user.isVerified) return refuse();
+  const changes = { lastLogin: new Date() };
+  const guards = { _id: user._id, password: user.password, isActive: true, ...sessions.versionFilter(user.tokenVersion || 0) };
+  if (user.role === 'admin') {
+    const step = verifyTotp(email, code);
+    if (step === undefined || step <= (user.adminTotpStep ?? -1)) return refuse();
+    (guards.$and ??= []).push({ $or: [{ adminTotpStep: { $exists: false } }, { adminTotpStep: { $lt: step } }] });
+    changes.adminTotpStep = step;
   }
+  const written = await User.updateOne(guards, { $set: changes, $inc: { __v: 1 } });
+  if (!written.matchedCount) return refuse();
+  user.lastLogin = changes.lastLogin;
+  const prior = readRefreshCookie(req);
+  if (prior) await sessions.revokeCookie(req, prior);
+  const result = await sessions.createSession(user, req.get('User-Agent'));
+  audit(req, 'login', 'success', { actor: user._id, session: result.session._id });
+  sessions.sendSession(res, result);
+}));
+
+router.post('/refresh', asyncRoute(async (req, res) => {
+  const result = await sessions.rotate(req, readRefreshCookie(req));
+  if (result.status) return res.status(result.status).json({ message: result.status === 409 ? 'Session refresh in progress' : 'Sign-in required' });
+  sessions.sendSession(res, result);
+}));
+router.post('/logout', asyncRoute(async (req, res) => {
+  const claims = await sessions.revokeCookie(req, readRefreshCookie(req), req.get('X-FoodShare-Session'));
+  if (claims === false) return res.status(409).json({ message: 'Session has changed' });
+  audit(req, 'logout', 'success', { actor: claims?.sub, session: claims?.sid });
+  sessions.clearCookie(res);
+  res.status(204).end();
+}));
+router.post('/logout-all', authenticateToken, asyncRoute(async (req, res) => {
+  await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1, __v: 1 }, $unset: { refreshToken: 1 } });
+  sessions.disconnectUser(req, req.user._id);
+  sessions.clearCookie(res);
+  audit(req, 'logout_all', 'success');
+  res.status(204).end();
+}));
+router.get('/sessions', authenticateToken, asyncRoute(async (req, res) => {
+  const records = await Session.find({ user: req.user._id, version: req.auth.session.version, revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } })
+    .select('createdAt expiresAt label').sort({ createdAt: -1, _id: -1 }).limit(50);
+  res.json({ sessions: records.map(record => ({ id: record.id, label: record.label, createdAt: record.createdAt, expiresAt: record.expiresAt, current: record.id === req.auth.session.id })) });
+}));
+router.delete('/sessions/:id', authenticateToken, asyncRoute(async (req, res) => {
+  if (!await sessions.revokeDevice(req, req.user._id, req.params.id)) return res.status(404).json({ message: 'Session not found' });
+  if (req.params.id === req.auth.session.id) sessions.clearCookie(res);
+  audit(req, 'device_revocation', 'success', { session: req.params.id });
+  res.status(204).end();
+}));
+router.post('/resend-verification', emailField(), validate, (req, res) => {
+  accountTokens.scheduleLink(req, req.body.email, 'verify');
+  res.status(202).json({ message: verificationMessage });
 });
-
-// Refresh access token
-router.post('/refresh', authenticateRefreshToken, async (req, res) => {
-  try {
-    const { accessToken, refreshToken } = generateTokens(req.user);
-
-    // Update user with new refresh token
-    const rotated = await User.findOneAndUpdate(
-      { _id: req.user._id, refreshToken: req.user.refreshToken, isActive: true, ...(req.user.tokenVersion ? { tokenVersion: req.user.tokenVersion } : { $or: [{ tokenVersion: 0 }, { tokenVersion: { $exists: false } }] }) },
-      { $set: { refreshToken: tokenHash(refreshToken) } }, { new: true }
-    );
-    if (!rotated) return res.status(401).json({ message: 'Refresh token already used' });
-
-    res.json({
-      message: 'Token refreshed successfully',
-      accessToken,
-      refreshToken
-    });
-
-  } catch (error) {
-    console.error('Token refresh error:', error);
-    res.status(500).json({ message: 'Token refresh failed' });
-  }
+router.post('/forgot-password', emailField(), validate, (req, res) => {
+  accountTokens.scheduleLink(req, req.body.email, 'reset');
+  res.status(202).json({ message: recoveryMessage });
 });
-
-// Logout user
-router.post('/logout', authenticateToken, async (req, res) => {
-  try {
-    // Clear refresh token
-    await User.updateOne({ _id: req.user._id }, { $set: { refreshToken: null }, $inc: { tokenVersion: 1 } });
-    req.app.get('io')?.in(`user-${req.user._id}`).disconnectSockets(true);
-
-    res.json({ message: 'Logout successful' });
-
-  } catch (error) {
-    console.error('Logout error:', error);
-    res.status(500).json({ message: 'Logout failed' });
-  }
-});
-
-// Get current user profile
-router.get('/me', authenticateToken, async (req, res) => {
-  try {
-    res.json({
-      user: req.user.getPublicProfile()
-    });
-
-  } catch (error) {
-    console.error('Get profile error:', error);
-    res.status(500).json({ message: 'Failed to get profile' });
-  }
-});
-
-// Verify token (for frontend token validation)
-router.post('/verify', authenticateToken, async (req, res) => {
-  try {
-    res.json({
-      valid: true,
-      user: req.user.getPublicProfile()
-    });
-
-  } catch (error) {
-    res.status(401).json({
-      valid: false,
-      message: 'Invalid token'
-    });
-  }
-});
-
-module.exports = router; 
+router.post('/verify-email', tokenField(), passwordField(), validate, asyncRoute(async (req, res) => {
+  const user = await accountTokens.verifyEmail(req.body.token, req.body.password);
+  if (!user) return res.status(400).json({ message: 'Invalid or expired link' });
+  audit(req, 'email_verification', 'success', { actor: user._id });
+  res.json({ message: 'Email verified. You can now sign in.' });
+}));
+router.post('/reset-password', tokenField(), passwordField(), validate, asyncRoute(async (req, res) => {
+  const user = await accountTokens.resetPassword(req.body.token, req.body.password);
+  if (!user) return res.status(400).json({ message: 'Invalid or expired link' });
+  sessions.disconnectUser(req, user._id);
+  audit(req, 'password_reset', 'success', { actor: user._id });
+  res.json({ message: 'Password reset. Sign in using your new password.' });
+}));
+const identity = (req, res) => res.json({ valid: true, user: req.user.getPublicProfile() });
+router.get('/me', authenticateToken, identity);
+router.post('/verify', authenticateToken, identity);
+module.exports = router;

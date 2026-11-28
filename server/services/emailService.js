@@ -1,11 +1,12 @@
 const nodemailer = require('nodemailer');
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let transporter;
+const emailConfigured = () => Boolean(process.env.EMAIL_HOST && process.env.EMAIL_USER && process.env.EMAIL_PASS);
 
 // Create transporter
 const createTransporter = () => {
   // Check if email configuration is complete
-  if (!process.env.EMAIL_HOST || !process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+  if (!emailConfigured()) {
     if (process.env.NODE_ENV !== 'test') console.warn('Email is not configured');
     return null;
   }
@@ -76,18 +77,18 @@ const sendDonationNotification = async (recipients, donation) => {
     const mailOptions = {
       from: `"Food Distribution Platform" <${process.env.EMAIL_USER}>`,
       bcc: recipients.map(r => r.email),
-      subject: 'New Food Donation Available in Your Area!',
+      subject: 'New Food Donation Available',
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
           <h2 style="color: #2c5aa0;">New Food Donation Available!</h2>
-          <p>A new food donation has been posted in your area:</p>
+          <p>A new food donation has been posted:</p>
           <div style="background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin: 15px 0;">
             <h3>${escapeHtml(donation.title)}</h3>
             <p><strong>Description:</strong> ${escapeHtml(donation.description)}</p>
             <p><strong>Food Type:</strong> ${escapeHtml(donation.foodType)}</p>
             <p><strong>Quantity:</strong> ${donation.quantity.amount} ${escapeHtml(donation.quantity.unit)}</p>
             <p><strong>Pickup Window:</strong> ${new Date(donation.pickupWindow.startTime).toLocaleString()} - ${new Date(donation.pickupWindow.endTime).toLocaleString()}</p>
-            <p><strong>Location:</strong> ${escapeHtml(donation.location.address.street)}, ${escapeHtml(donation.location.address.city)}, ${escapeHtml(donation.location.address.state)}</p>
+          <p><strong>Collection area:</strong> ${escapeHtml(donation.location.address.city)}, ${escapeHtml(donation.location.address.state)}</p>
           </div>
           <p>Log in to your account to claim this donation!</p>
           <p>Best regards,<br>The Food Distribution Platform Team</p>
@@ -98,7 +99,7 @@ const sendDonationNotification = async (recipients, donation) => {
     const result = await transporter.sendMail(mailOptions);
     return Array.isArray(result.accepted) ? result.accepted.length > 0 : Boolean(result.messageId);
   } catch (error) {
-    console.error('Error sending donation notification:', error.message);
+    console.error('Error sending donation notification:', error.name);
   }
 };
 
@@ -135,7 +136,7 @@ const sendClaimNotification = async (donor, donation, recipient) => {
     const result = await transporter.sendMail(mailOptions);
     return Array.isArray(result.accepted) ? result.accepted.length > 0 : Boolean(result.messageId);
   } catch (error) {
-    console.error('Error sending claim notification:', error.message);
+    console.error('Error sending claim notification:', error.name);
   }
 };
 
@@ -171,13 +172,26 @@ const sendPickupReminder = async (donation, recipient) => {
     const result = await transporter.sendMail(mailOptions);
     return Array.isArray(result.accepted) ? result.accepted.length > 0 : Boolean(result.messageId);
   } catch (error) {
-    console.error('Error sending pickup reminder:', error.message);
+    console.error('Error sending pickup reminder:', error.name);
   }
 };
 
+async function sendAccountLink(email, purpose, url) {
+  const mail = createTransporter();
+  if (!mail) return false;
+  const subject = purpose === 'verify' ? 'Verify your FoodShare email' : 'Reset your FoodShare password';
+  try {
+    const result = await mail.sendMail({ from: process.env.EMAIL_USER, to: email, subject,
+      text: `${subject}\n\n${url}\n\nIf you did not request this, you can ignore this email.` });
+    return Array.isArray(result.accepted) && result.accepted.length > 0;
+  } catch (error) { console.error('Account email failed:', error.name); return false; }
+}
+
 module.exports = {
+  sendAccountLink,
+  emailConfigured,
   sendWelcomeEmail,
   sendDonationNotification,
   sendClaimNotification,
   sendPickupReminder
-}; 
+};
