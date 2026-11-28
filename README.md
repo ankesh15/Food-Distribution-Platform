@@ -59,6 +59,11 @@ The **Food Distribution Platform** bridges this coordination gap with:
 - **Pickup Coordination Board (`/volunteers`)**: Centralized coordination dashboard for recipients to review active claims, navigate to pickup locations, access donor contact details, and mark donations as physically picked up and completed.
 - **Community Food Requests (`/requests`).** Recipients and shelters can post specific community needs. Donors can commit supplies, and either participant can reopen an unfulfilled commitment.
 
+### Volunteer Delivery
+- Approved volunteers set their availability, service radius, transportation and carrying limits. The delivery dashboard recommends matching tasks and keeps assignment history.
+- A recipient can request a volunteer from a claimed donation. Pickup and drop-off use separate confirmation codes. Participants can message each other and view the volunteer’s latest shared position during the task.
+- Volunteer workflows and rollout requirements are documented in the [logistics report](docs/v2/08_VOLUNTEER_AND_LOGISTICS.md).
+
 ### 🛡️ Administrative Governance
 - **Platform Telemetry (`/admin`)**: Real-time overview of active donors, active recipients, total listings, completed pickups, and aggregate platform success rates.
 - **User Account Moderation**: Review paginated user profiles, search accounts, and toggle user active/inactive status with immediate session and socket revocation.
@@ -73,7 +78,6 @@ The **Food Distribution Platform** bridges this coordination gap with:
 
 ### ⚠️ Honest Identification of Unsupported & Incomplete Features
 In accordance with the repository's [Implementation Report](docs/IMPLEMENTATION_REPORT.md):
-- **Independent Courier Dispatch & GPS Tracking**: Not implemented. The platform does not support third-party courier registration, background vetting, or simulated live GPS vehicle tracking. All logistics rely on direct participant pickup coordination (`/volunteers`).
 - **Inactive User Marketing Campaigns**: `POST /api/admin/reminders/inactive-users` returns `501 Not Implemented`.
 - **Administrator recovery.** Administrators use the operator-managed recovery process. Donors and recipients can request a reset link.
 
@@ -304,6 +308,7 @@ The backend uses `dotenv` to load configuration from the root `.env` file (loade
 | `CLIENT_URL` | **Required (Prod)** | `http://localhost:3000` | No | Allowed CORS origin(s), comma-separated. Must use HTTPS in production. |
 | `TRUST_PROXY_HOPS` | Optional | Unset | No | Integer from 1 to 5 indicating trusted reverse proxy hops for IP resolution. |
 | `UPLOAD_DIR` | Optional | `server/uploads` | No | Persistent filesystem path for storing uploaded donation images. |
+| `FOODSHARE_VERIFICATION_DOCUMENT_KEY` | Required in production | Unset | **Yes** | Independent 32-byte hex key for private verification evidence. Generate with `openssl rand -hex 32`. |
 | `ADMIN_TOTP_KEYS` | Required in production | Unset | **Yes** | JSON object mapping administrator account email addresses to separate Base32 authenticator keys. |
 | `REFRESH_COOKIE_SAME_SITE` | Optional | `lax` | No | Use `lax` or `strict` on same-site deployments. Cross-site HTTPS can use `none` where supported. |
 | `EMAIL_HOST` | Required in production | `smtp.gmail.com` | No | SMTP host for outbound notification emails. |
@@ -502,8 +507,8 @@ Before taking the platform live, consult [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md
 ## Known Limitations
 
 For complete architectural details, review the [Implementation Report](docs/IMPLEMENTATION_REPORT.md):
-- **Courier & Route Logistics**: There is no independent volunteer courier role or real-time GPS routing. All fulfillment is coordinated directly between donors and recipients.
-- **Delivery Durability.** Provider work and notification writes are best effort after the listing or request changes. The application does not have a transactional outbox or persistent retry queue.
+- **Delivery operations.** Volunteer fulfillment requires a MongoDB replica set or sharded cluster. Road overlays require a trusted OSRM endpoint and stored address coordinates. Direct pickup is available on standalone MongoDB.
+- **Delivery durability.** MongoDB transactions commit delivery state and its in-app notices together. The background queue retries supported provider work.
 - **Single-Process State**: In-memory rate limiting and Socket.IO rooms operate per Node.js process. Multi-instance horizontal scaling requires a Redis adapter for Socket.IO and a shared rate-limiting store.
 - **Browser compatibility.** Cross-site cookie deployments depend on browser policy. Same-site HTTPS is the default topology.
 - **Geocoding Fallback**: In the absence of a configured `GOOGLE_MAPS_API_KEY`, unknown addresses remain unmapped rather than receiving synthetic coordinates.

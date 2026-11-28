@@ -1130,6 +1130,8 @@ paths:
           $ref: '#/components/responses/Error401'
         '403':
           $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
         '413':
           $ref: '#/components/responses/Error413'
         '429':
@@ -1259,6 +1261,7 @@ paths:
       tags:
       - Donations
       summary: Reserve an unclaimed donation owned by someone else
+      description: The donation must satisfy current deadlines, handling, verification and receiving requirements and have no active safety restriction.
       security:
       - bearerAuth: []
       x-roles:
@@ -1296,6 +1299,7 @@ paths:
       tags:
       - Donations
       summary: Confirm direct pickup during the open collection window
+      description: The donation must satisfy current deadlines, handling, verification and receiving requirements and have no active safety restriction.
       security:
       - bearerAuth: []
       x-roles:
@@ -1912,6 +1916,7 @@ paths:
           enum:
           - donor
           - recipient
+          - volunteer
           - admin
       - name: isActive
         in: query
@@ -2320,6 +2325,1762 @@ paths:
         '500':
           $ref: '#/components/responses/Error500'
 
+  /api/organizations/me:
+    get:
+      operationId: getMyVerificationProfile
+      tags:
+      - Verification
+      summary: Read your verification profile
+      description: Returns only the authenticated account’s profile and live document references.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      responses:
+        '200':
+          description: Profile or null
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  organization:
+                    anyOf:
+                    - $ref: '#/components/schemas/VerificationProfile'
+                    - type: 'null'
+                required:
+                - organization
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    put:
+      operationId: saveMyVerificationProfile
+      tags:
+      - Verification
+      summary: Save your verification profile
+      description: Owner only. Validates profile type against account role. Material changes reset verification;
+        edits conflict during review.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationInput'
+            example:
+              name: Sample Community Kitchen
+              type: donor-organization
+              contact:
+                email: kitchen@example.invalid
+              registration:
+                number: DEMO-123
+                authority: Example authority
+              serviceArea: Central district
+              representatives:
+              - name: Example Reviewer
+                role: Coordinator
+      responses:
+        '200':
+          description: Profile saved
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  organization:
+                    $ref: '#/components/schemas/VerificationProfile'
+                required:
+                - organization
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/organizations/me/documents/{slot}:
+    post:
+      operationId: uploadVerificationEvidence
+      tags:
+      - Verification
+      summary: Upload private verification evidence
+      description: Owner only. Upload one JPEG or PNG of at most 2 MiB to a pending profile. Individual donors and volunteers
+        upload identity evidence. Organizations upload registration and authorization evidence.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      parameters:
+      - name: slot
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - registration
+          - authorization
+          - identity
+      responses:
+        '201':
+          description: Evidence stored
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  organization:
+                    $ref: '#/components/schemas/VerificationProfile'
+                required:
+                - organization
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                document:
+                  type: string
+                  format: binary
+              required:
+              - document
+            encoding:
+              document:
+                contentType: image/jpeg, image/png
+  /api/organizations/{id}/documents/{documentId}:
+    get:
+      operationId: downloadVerificationEvidence
+      tags:
+      - Verification
+      summary: Download current private evidence
+      description: Owner or administrator only. Missing, replaced, expired and out-of-scope files share the same
+        404 response.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Private normalized image attachment
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/organizations:
+    get:
+      operationId: listVerificationProfiles
+      tags:
+      - Verification
+      summary: Search profiles by verification status
+      description: Administrator only. Includes confidential profile information for review.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 10000
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - pending
+          - under-review
+          - verified
+          - rejected
+      responses:
+        '200':
+          description: Verification queue
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  organizations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VerificationProfile'
+                  total:
+                    type: integer
+                    minimum: 0
+                  currentPage:
+                    type: integer
+                    minimum: 1
+                  totalPages:
+                    type: integer
+                    minimum: 0
+                required:
+                - organizations
+                - total
+                - currentPage
+                - totalPages
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/organizations/{id}:
+    patch:
+      operationId: reviewVerificationProfile
+      tags:
+      - Verification
+      summary: Record an administrative verification decision
+      description: Administrator only. An administrator cannot review their own profile. Current evidence is required
+        to begin a pending review or verify a profile. Rejection and reopening a verified profile require a note.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - under-review
+                  - verified
+                  - rejected
+                reason:
+                  type: string
+                  maxLength: 500
+              required:
+              - status
+            example:
+              status: rejected
+              reason: Provide a current registration document.
+      responses:
+        '200':
+          description: Decision recorded
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  organization:
+                    $ref: '#/components/schemas/VerificationProfile'
+                required:
+                - organization
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/incidents:
+    get:
+      operationId: listMySafetyReports
+      tags:
+      - Incidents
+      summary: View your own reports
+      description: Returns reports submitted by the current account without private investigation notes.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 10000
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - open
+          - investigating
+          - escalated
+          - resolved
+      responses:
+        '200':
+          description: Report history
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incidents:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FoodSafetyIncident'
+                  total:
+                    type: integer
+                    minimum: 0
+                  currentPage:
+                    type: integer
+                    minimum: 1
+                  totalPages:
+                    type: integer
+                    minimum: 0
+                required:
+                - incidents
+                - total
+                - currentPage
+                - totalPages
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      operationId: submitSafetyReport
+      tags:
+      - Incidents
+      summary: Submit a food safety or community report
+      description: Food safety complaints require a linked donation and participants only. Only a claimant can reject
+        food and apply a hold. Listing reports require a donation. Abuse reports can link a donation or an account.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentInput'
+            example:
+              type: donation-rejection
+              donationId: 65a000000000000000000001
+              details: The package arrived open.
+      responses:
+        '200':
+          description: Previously recorded rejection
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incident:
+                    $ref: '#/components/schemas/FoodSafetyIncident'
+                required:
+                - incident
+        '201':
+          description: Report recorded
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incident:
+                    $ref: '#/components/schemas/FoodSafetyIncident'
+                required:
+                - incident
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/incidents:
+    get:
+      operationId: listSafetyInvestigations
+      tags:
+      - Incidents
+      summary: View investigations and incident history
+      description: Administrator only. Includes private notes and resumable action state.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 10000
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - open
+          - investigating
+          - escalated
+          - resolved
+      responses:
+        '200':
+          description: Investigation queue
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incidents:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FoodSafetyIncident'
+                  total:
+                    type: integer
+                    minimum: 0
+                  currentPage:
+                    type: integer
+                    minimum: 1
+                  totalPages:
+                    type: integer
+                    minimum: 0
+                required:
+                - incidents
+                - total
+                - currentPage
+                - totalPages
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/incidents/{id}:
+    patch:
+      operationId: investigateSafetyReport
+      tags:
+      - Incidents
+      summary: Investigate, escalate or resolve a report
+      description: Administrator only. Send the requested status and disposition to resume pending actions. Record
+        a note for escalations and changes in food disposition. Only the owning case can release a hold.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - open
+                  - investigating
+                  - escalated
+                  - resolved
+                disposition:
+                  type: string
+                  enum:
+                  - none
+                  - hold
+                  - release
+                  - disposal-required
+                  - disposed
+                note:
+                  type: string
+                  maxLength: 600
+            example:
+              status: investigating
+              disposition: hold
+              note: Restrict distribution while reviewing the reported packaging.
+      responses:
+        '200':
+          description: Investigation decision recorded
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incident:
+                    $ref: '#/components/schemas/FoodSafetyIncident'
+                required:
+                - incident
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/deliveries:
+    get:
+      operationId: listDeliveries
+      tags:
+      - Delivery logistics
+      summary: List delivery tasks
+      description: Participants see their own tasks. Administrators see operational metadata for all tasks.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 30
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - available
+          - assigned
+          - picked-up
+          - in-transit
+          - delivered
+          - failed
+          - cancelled
+      responses:
+        '200':
+          description: List delivery tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deliveries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeliveryTask'
+                  total:
+                    type: integer
+                    minimum: 0
+                  totalPages:
+                    type: integer
+                    minimum: 0
+                  currentPage:
+                    type: integer
+                    minimum: 1
+                required:
+                - deliveries
+                - total
+                - totalPages
+                - currentPage
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      operationId: requestDelivery
+      tags:
+      - Delivery logistics
+      summary: Request volunteer delivery
+      description: Current claimant only. An eligible claim is required. Creates a delivery task and reserves the
+        donation for volunteer handover in one transaction.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - recipient
+      - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                donationId:
+                  $ref: '#/components/schemas/ObjectId'
+                destination:
+                  type: object
+                  properties:
+                    street:
+                      type: string
+                      maxLength: 160
+                    city:
+                      type: string
+                      maxLength: 80
+                    state:
+                      type: string
+                      maxLength: 80
+                    country:
+                      type: string
+                      maxLength: 80
+                    zipCode:
+                      type: string
+                      maxLength: 24
+                    instructions:
+                      type: string
+                      maxLength: 200
+                    coordinates:
+                      type: array
+                      prefixItems:
+                      - type: number
+                        minimum: -180
+                        maximum: 180
+                      - type: number
+                        minimum: -90
+                        maximum: 90
+                      minItems: 2
+                      maxItems: 2
+                      description: Longitude followed by latitude.
+                  required:
+                  - street
+                  - city
+                  - state
+                  - country
+              required:
+              - donationId
+              - destination
+            example:
+              donationId: 65a000000000000000000001
+              destination:
+                street: 10 Example Lane
+                city: Pune
+                state: MH
+                country: India
+      responses:
+        '201':
+          description: Request volunteer delivery
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  delivery:
+                    $ref: '#/components/schemas/DeliveryTask'
+                required:
+                - delivery
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          description: Transaction-capable MongoDB is required for this operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/deliveries/volunteer/profile:
+    get:
+      operationId: readVolunteerProfile
+      tags:
+      - Delivery logistics
+      summary: Read volunteer preferences
+      description: Volunteer only. Reads the caller’s preferences and current verification state.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - volunteer
+      responses:
+        '200':
+          description: Read volunteer preferences
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profile:
+                    anyOf:
+                    - $ref: '#/components/schemas/VolunteerPreferences'
+                    - type: 'null'
+                  verification:
+                    type: string
+                    enum:
+                    - not-submitted
+                    - pending
+                    - under-review
+                    - verified
+                    - rejected
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    put:
+      operationId: saveVolunteerProfile
+      tags:
+      - Delivery logistics
+      summary: Save volunteer preferences
+      description: Volunteer only. Windows are ISO UTC timestamps with millisecond precision and may not overlap.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - volunteer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolunteerPreferences'
+      responses:
+        '200':
+          description: Save volunteer preferences
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/VolunteerPreferences'
+                required:
+                - profile
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/deliveries/recommendations:
+    get:
+      operationId: recommendDeliveryTasks
+      tags:
+      - Delivery logistics
+      summary: Recommend available tasks
+      description: Approved volunteer only. Uses location radius or city fallback, availability, declared storage
+        and capacity. Returns city-level task summaries.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - volunteer
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 30
+      responses:
+        '200':
+          description: Recommend available tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeliveryTaskSummary'
+                  total:
+                    type: integer
+                    minimum: 0
+                  totalPages:
+                    type: integer
+                    minimum: 0
+                  currentPage:
+                    type: integer
+                    minimum: 1
+                required:
+                - tasks
+                - total
+                - totalPages
+                - currentPage
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/deliveries/{id}:
+    get:
+      operationId: readDelivery
+      tags:
+      - Delivery logistics
+      summary: Read delivery and event history
+      description: Donor, claimant, current volunteer or administrator. Exact addresses are returned only to current
+        participants of an operational assignment.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Read delivery and event history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  delivery:
+                    $ref: '#/components/schemas/DeliveryTask'
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeliveryEvent'
+                  restricted:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/deliveries/{id}/actions/{action}:
+    post:
+      operationId: applyDeliveryAction
+      tags:
+      - Delivery logistics
+      summary: Change or decline a delivery assignment
+      description: Approved volunteer accepts or declines. The current volunteer records handovers and transit. Coordinators
+        and administrators can cancel before pickup or reopen eligible tasks. Failure, cancellation and reassignment
+        require a reason.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      - name: action
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - accept
+          - pickup
+          - transit
+          - deliver
+          - fail
+          - cancel
+          - reassign
+          - decline
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^[0-9]{8}$
+                reason:
+                  type: string
+                  maxLength: 400
+            example:
+              reason: Recipient will collect directly.
+      responses:
+        '200':
+          description: Change or decline a delivery assignment
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - type: object
+                  properties:
+                    delivery:
+                      $ref: '#/components/schemas/DeliveryTask'
+                  required:
+                  - delivery
+                - type: object
+                  properties:
+                    deliveryId:
+                      $ref: '#/components/schemas/ObjectId'
+                    message:
+                      type: string
+                  required:
+                  - deliveryId
+                  - message
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          description: Transaction-capable MongoDB is required for this operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/deliveries/{id}/proof/{kind}:
+    post:
+      operationId: issueHandoverProof
+      tags:
+      - Delivery logistics
+      summary: Generate a handover confirmation code
+      description: The donor issues pickup proof and the claimant issues delivery proof. Returned once and valid for
+        at most ten minutes.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - pickup
+          - deliver
+      responses:
+        '201':
+          description: Generate a handover confirmation code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    pattern: ^[0-9]{8}$
+                  expiresAt:
+                    type: string
+                    format: date-time
+                required:
+                - code
+                - expiresAt
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          description: Transaction-capable MongoDB is required for this operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/deliveries/{id}/tracking:
+    get:
+      operationId: readDeliveryTracking
+      tags:
+      - Delivery logistics
+      summary: Read latest device location
+      description: Current participants only. Stale, disabled and inactive tracking returns a null location.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Read latest device location
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available:
+                    type: boolean
+                  sharing:
+                    type: boolean
+                  freshness:
+                    type: string
+                    enum:
+                    - live
+                    - waiting-or-stale
+                    - 'off'
+                  location:
+                    anyOf:
+                    - $ref: '#/components/schemas/DeliveryLocationFix'
+                    - type: 'null'
+                required:
+                - available
+                - sharing
+                - freshness
+                - location
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    put:
+      operationId: shareDeliveryLocation
+      tags:
+      - Delivery logistics
+      summary: Publish a device location fix
+      description: Assigned volunteer only. Requires the consent token for the same authenticated device. The latest
+        fix replaces the previous one.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - volunteer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/DeliveryLocationFix'
+              - type: object
+                properties:
+                  consentId:
+                    type: string
+                    format: uuid
+                required:
+                - consentId
+      responses:
+        '204':
+          description: Publish a device location fix
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          description: Transaction-capable MongoDB is required for this operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/deliveries/{id}/tracking/consent:
+    put:
+      operationId: setDeliveryLocationConsent
+      tags:
+      - Delivery logistics
+      summary: Change location sharing consent
+      description: Assigned volunteer only. Enabling issues a device-bound consent ID. Disabling removes the latest
+        stored fix.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - volunteer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                consentId:
+                  type: string
+                  format: uuid
+              required:
+              - enabled
+            example:
+              enabled: false
+      responses:
+        '200':
+          description: Change location sharing consent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sharing:
+                    type: boolean
+                  consentId:
+                    type: string
+                    format: uuid
+                required:
+                - sharing
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          description: Transaction-capable MongoDB is required for this operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/deliveries/{id}/route:
+    get:
+      operationId: readDeliveryRoute
+      tags:
+      - Delivery logistics
+      summary: Read a real road route
+      description: Current participants of an operational assignment only. Uses the configured OSRM car profile for
+        car and van tasks. Routing sends pickup and drop-off pins, never volunteer fixes.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Read a real road route
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  route:
+                    anyOf:
+                    - type: object
+                      properties:
+                        coordinates:
+                          type: array
+                          items:
+                            type: array
+                            prefixItems:
+                            - type: number
+                              minimum: -180
+                              maximum: 180
+                            - type: number
+                              minimum: -90
+                              maximum: 90
+                            minItems: 2
+                            maxItems: 2
+                            description: Longitude followed by latitude.
+                        distanceMeters:
+                          type: number
+                          minimum: 0
+                    - type: 'null'
+                  reason:
+                    type: string
+                    enum:
+                    - routing-not-configured
+                    - routing-mode-unavailable
+                    - missing-address-coordinates
+                    - road-route-unavailable
+                required:
+                - route
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '502':
+          description: The configured routing provider is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/deliveries/{id}/messages:
+    get:
+      operationId: listDeliveryMessages
+      tags:
+      - Delivery logistics
+      summary: Read delivery messages
+      description: Donor, claimant and current volunteer only. Each reassignment starts a separate conversation.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      - name: before
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+      responses:
+        '200':
+          description: Read delivery messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeliveryMessage'
+                  unread:
+                    type: integer
+                    minimum: 0
+                  nextBefore:
+                    type:
+                    - integer
+                    - 'null'
+                required:
+                - messages
+                - unread
+                - nextBefore
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      operationId: postDeliveryMessage
+      tags:
+      - Delivery logistics
+      summary: Send a delivery message
+      description: Members of the active assignment only. Stores plain text and notifies current members through their
+        private socket rooms.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  type: string
+                  maxLength: 1200
+              required:
+              - body
+            example:
+              body: I am at the signed pickup entrance.
+      responses:
+        '201':
+          description: Send a delivery message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    $ref: '#/components/schemas/DeliveryMessage'
+                required:
+                - message
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          description: Transaction-capable MongoDB is required for this operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/deliveries/{id}/messages/read:
+    post:
+      operationId: markDeliveryMessagesRead
+      tags:
+      - Delivery logistics
+      summary: Mark messages read
+      description: Current members only. Clears the caller’s unread flags up to the given sequence.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                through:
+                  type: integer
+                  minimum: 1
+              required:
+              - through
+      responses:
+        '204':
+          description: Mark messages read
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          description: Transaction-capable MongoDB is required for this operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/deliveries/{id}/messages/{messageId}/report:
+    post:
+      operationId: reportDeliveryMessage
+      tags:
+      - Delivery logistics
+      summary: Report a message
+      description: Current members can report a message from another participant. Repeating a report returns the same
+        moderation incident.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                details:
+                  type: string
+                  maxLength: 1200
+              required:
+              - details
+      responses:
+        '200':
+          description: Report a message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incidentId:
+                    $ref: '#/components/schemas/ObjectId'
+                required:
+                - incidentId
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+        '503':
+          description: Transaction-capable MongoDB is required for this operation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/admin/incidents/{id}/reported-message:
+    get:
+      operationId: readReportedDeliveryMessage
+      tags:
+      - Incidents
+      summary: Read one reported message
+      description: Administrator only. Access scopes to the message referenced by a moderation incident and is audited.
+        The administrator cannot be the reporter or subject.
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Read one reported message
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    $ref: '#/components/schemas/DeliveryMessage'
+                required:
+                - message
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
 components:
   securitySchemes:
     bearerAuth:
@@ -2344,6 +4105,691 @@ components:
         type: string
         format: uuid
   schemas:
+    VolunteerPreferences:
+      type: object
+      properties:
+        transportation:
+          type: string
+          enum:
+          - walking
+          - bicycle
+          - motorcycle
+          - car
+          - van
+        capacity:
+          type: object
+          properties:
+            amount:
+              type: number
+              minimum: 0.1
+            unit:
+              type: string
+              enum:
+              - pounds
+              - kilograms
+              - servings
+              - items
+              - boxes
+              - containers
+          required:
+          - amount
+          - unit
+        storage:
+          type: array
+          items:
+            type: string
+            enum:
+            - ambient
+            - refrigerated
+            - frozen
+            - hot
+          minItems: 1
+          uniqueItems: true
+        serviceCity:
+          type: string
+          maxLength: 80
+        serviceCenter:
+          type: array
+          prefixItems:
+          - type: number
+            minimum: -180
+            maximum: 180
+          - type: number
+            minimum: -90
+            maximum: 90
+          minItems: 2
+          maxItems: 2
+          description: Longitude followed by latitude.
+        radiusMiles:
+          type: number
+          minimum: 1
+          maximum: 100
+        availability:
+          type: array
+          items:
+            type: object
+            properties:
+              start:
+                type: string
+                format: date-time
+              end:
+                type: string
+                format: date-time
+            required:
+            - start
+            - end
+          maxItems: 24
+      required:
+      - transportation
+      - capacity
+      - storage
+      - serviceCity
+      - serviceCenter
+      - radiusMiles
+      - availability
+    DeliveryTaskSummary:
+      type: object
+      properties:
+        _id:
+          $ref: '#/components/schemas/ObjectId'
+        title:
+          type: string
+          maxLength: 100
+        status:
+          type: string
+          enum:
+          - available
+          - assigned
+          - picked-up
+          - in-transit
+          - delivered
+          - failed
+          - cancelled
+        quantity:
+          type: object
+          properties:
+            amount:
+              type: number
+              minimum: 0.1
+            unit:
+              type: string
+              enum:
+              - pounds
+              - kilograms
+              - servings
+              - items
+              - boxes
+              - containers
+          required:
+          - amount
+          - unit
+        storage:
+          type: string
+          enum:
+          - ambient
+          - refrigerated
+          - frozen
+          - hot
+        pickupCity:
+          type: string
+          maxLength: 80
+        destinationCity:
+          type: string
+          maxLength: 80
+        pickupStart:
+          type: string
+          format: date-time
+        pickupEnd:
+          type: string
+          format: date-time
+        deadline:
+          type: string
+          format: date-time
+        mappedPickup:
+          type: boolean
+      required:
+      - _id
+      - title
+      - status
+      - quantity
+      - pickupCity
+      - destinationCity
+      - pickupStart
+      - pickupEnd
+      - deadline
+    DeliveryTask:
+      allOf:
+      - $ref: '#/components/schemas/DeliveryTaskSummary'
+      - type: object
+        properties:
+          donation:
+            $ref: '#/components/schemas/ObjectId'
+          donor:
+            $ref: '#/components/schemas/ObjectId'
+          recipient:
+            $ref: '#/components/schemas/ObjectId'
+          volunteer:
+            $ref: '#/components/schemas/ObjectId'
+          thread:
+            type: integer
+            minimum: 0
+          canTrack:
+            type: boolean
+          sharing:
+            type: boolean
+          unread:
+            type: integer
+            minimum: 0
+          pickup:
+            type: object
+            properties:
+              street:
+                type: string
+                maxLength: 160
+              city:
+                type: string
+                maxLength: 80
+              state:
+                type: string
+                maxLength: 80
+              country:
+                type: string
+                maxLength: 80
+              zipCode:
+                type: string
+                maxLength: 24
+              instructions:
+                type: string
+                maxLength: 200
+              coordinates:
+                type: array
+                prefixItems:
+                - type: number
+                  minimum: -180
+                  maximum: 180
+                - type: number
+                  minimum: -90
+                  maximum: 90
+                minItems: 2
+                maxItems: 2
+                description: Longitude followed by latitude.
+            required:
+            - street
+            - city
+            - state
+            - country
+          dropoff:
+            type: object
+            properties:
+              street:
+                type: string
+                maxLength: 160
+              city:
+                type: string
+                maxLength: 80
+              state:
+                type: string
+                maxLength: 80
+              country:
+                type: string
+                maxLength: 80
+              zipCode:
+                type: string
+                maxLength: 24
+              instructions:
+                type: string
+                maxLength: 200
+              coordinates:
+                type: array
+                prefixItems:
+                - type: number
+                  minimum: -180
+                  maximum: 180
+                - type: number
+                  minimum: -90
+                  maximum: 90
+                minItems: 2
+                maxItems: 2
+                description: Longitude followed by latitude.
+            required:
+            - street
+            - city
+            - state
+            - country
+          pickedUpAt:
+            type: string
+            format: date-time
+          deliveredAt:
+            type: string
+            format: date-time
+        required:
+        - donation
+        - donor
+        - recipient
+        - thread
+        - canTrack
+        - sharing
+    DeliveryMessage:
+      type: object
+      properties:
+        _id:
+          $ref: '#/components/schemas/ObjectId'
+        sequence:
+          type: integer
+          minimum: 1
+        body:
+          type: string
+          maxLength: 1200
+        sender:
+          $ref: '#/components/schemas/ObjectId'
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - _id
+      - sequence
+      - body
+      - sender
+      - createdAt
+    DeliveryEvent:
+      type: object
+      properties:
+        _id:
+          $ref: '#/components/schemas/ObjectId'
+        actor:
+          $ref: '#/components/schemas/ObjectId'
+        thread:
+          type: integer
+          minimum: 0
+        action:
+          type: string
+        from:
+          type: string
+          enum:
+          - available
+          - assigned
+          - picked-up
+          - in-transit
+          - delivered
+          - failed
+          - cancelled
+        to:
+          type: string
+          enum:
+          - available
+          - assigned
+          - picked-up
+          - in-transit
+          - delivered
+          - failed
+          - cancelled
+        reason:
+          type: string
+          maxLength: 400
+        at:
+          type: string
+          format: date-time
+      required:
+      - _id
+      - action
+      - to
+      - at
+    DeliveryLocationFix:
+      type: object
+      properties:
+        coordinates:
+          type: array
+          prefixItems:
+          - type: number
+            minimum: -180
+            maximum: 180
+          - type: number
+            minimum: -90
+            maximum: 90
+          minItems: 2
+          maxItems: 2
+          description: Longitude followed by latitude.
+        accuracy:
+          type: number
+          minimum: 0
+          maximum: 10000
+        capturedAt:
+          type: string
+          format: date-time
+      required:
+      - coordinates
+      - accuracy
+      - capturedAt
+    FoodHandlingDeclaration:
+      type: object
+      properties:
+        dietary:
+          type: string
+          enum:
+          - vegetarian
+          - non-vegetarian
+        storage:
+          type: string
+          enum:
+          - ambient
+          - refrigerated
+          - frozen
+          - hot
+        packaging:
+          type: string
+          enum:
+          - sealed
+          - covered
+        handlingAcknowledged:
+          type: boolean
+          const: true
+      required:
+      - dietary
+      - storage
+      - packaging
+      - handlingAcknowledged
+      additionalProperties: false
+      description: Donor-supplied handling declaration. Required for prepared food and other food when configured.
+    VerificationInput:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - individual-donor
+          - individual-volunteer
+          - donor-organization
+          - business
+          - ngo
+          - shelter
+          - community-organization
+        name:
+          type: string
+          maxLength: 120
+          minLength: 1
+        contact:
+          type: object
+          properties:
+            email:
+              type: string
+              maxLength: 254
+              format: email
+            phone:
+              type: string
+              maxLength: 24
+          required:
+          - email
+        registration:
+          type: object
+          properties:
+            number:
+              type: string
+              maxLength: 100
+            authority:
+              type: string
+              maxLength: 120
+          required:
+          - number
+          - authority
+        serviceArea:
+          type: string
+          maxLength: 180
+        representatives:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                maxLength: 100
+              role:
+                type: string
+                maxLength: 100
+            required:
+            - name
+            - role
+          minItems: 1
+          maxItems: 5
+        receiving:
+          type: object
+          properties:
+            storage:
+              type: array
+              items:
+                type: string
+                enum:
+                - ambient
+                - refrigerated
+                - frozen
+                - hot
+              minItems: 1
+              uniqueItems: true
+            categories:
+              type: array
+              items:
+                type: string
+                enum:
+                - fresh
+                - canned
+                - frozen
+                - baked
+                - dairy
+                - produce
+                - meat
+                - pantry
+                - other
+                - prepared
+              uniqueItems: true
+            excludedAllergens:
+              type: array
+              items:
+                type: string
+                enum:
+                - nuts
+                - dairy
+                - gluten
+                - soy
+                - eggs
+                - shellfish
+                - wheat
+                - fish
+              uniqueItems: true
+            vegetarianOnly:
+              type: boolean
+              default: false
+            maxQuantity:
+              type: number
+              minimum: 0.1
+              maximum: 100000
+            unit:
+              type: string
+              enum:
+              - pounds
+              - kilograms
+              - servings
+              - items
+              - boxes
+              - containers
+          required:
+          - storage
+      required:
+      - type
+      - name
+      - contact
+      description: Organizational profiles require service area, registration and one to five representatives. Recipient
+        organizations also require receiving capabilities. If a capacity is supplied, supply its unit. Individual
+        donors use type individual-donor and omit organization-only fields.
+    VerificationProfile:
+      allOf:
+      - $ref: '#/components/schemas/VerificationInput'
+      - type: object
+        properties:
+          _id:
+            $ref: '#/components/schemas/ObjectId'
+          owner:
+            $ref: '#/components/schemas/ObjectId'
+          status:
+            type: string
+            enum:
+            - pending
+            - under-review
+            - verified
+            - rejected
+          documents:
+            type: array
+            items:
+              type: object
+              properties:
+                documentId:
+                  $ref: '#/components/schemas/ObjectId'
+                slot:
+                  type: string
+                  enum:
+                  - registration
+                  - authorization
+                  - identity
+                expiresAt:
+                  type: string
+                  format: date-time
+              required:
+              - documentId
+              - slot
+              - expiresAt
+          review:
+            type: object
+            properties:
+              reviewer:
+                $ref: '#/components/schemas/ObjectId'
+              reviewedAt:
+                type: string
+                format: date-time
+              reason:
+                type: string
+                maxLength: 500
+        required:
+        - _id
+        - owner
+        - status
+        - documents
+    IncidentInput:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - food-safety
+          - donation-rejection
+          - inappropriate-listing
+          - abuse
+        donationId:
+          $ref: '#/components/schemas/ObjectId'
+        subjectId:
+          $ref: '#/components/schemas/ObjectId'
+        details:
+          type: string
+          maxLength: 1200
+          minLength: 1
+      required:
+      - type
+      - details
+    FoodSafetyIncident:
+      type: object
+      properties:
+        _id:
+          $ref: '#/components/schemas/ObjectId'
+        reporter:
+          $ref: '#/components/schemas/ObjectId'
+        donation:
+          $ref: '#/components/schemas/ObjectId'
+        reportedDelivery:
+          $ref: '#/components/schemas/ObjectId'
+        deliveryMessage:
+          $ref: '#/components/schemas/ObjectId'
+        subject:
+          $ref: '#/components/schemas/ObjectId'
+        type:
+          type: string
+          enum:
+          - food-safety
+          - donation-rejection
+          - inappropriate-listing
+          - abuse
+        details:
+          type: string
+          maxLength: 1200
+        status:
+          type: string
+          enum:
+          - open
+          - investigating
+          - escalated
+          - resolved
+        disposition:
+          type: string
+          enum:
+          - none
+          - hold
+          - release
+          - disposal-required
+          - disposed
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        investigation:
+          type: array
+          items:
+            type: object
+            properties:
+              status:
+                type: string
+                enum:
+                - open
+                - investigating
+                - escalated
+                - resolved
+              disposition:
+                type: string
+                enum:
+                - none
+                - hold
+                - release
+                - disposal-required
+                - disposed
+              note:
+                type: string
+                maxLength: 600
+              actor:
+                $ref: '#/components/schemas/ObjectId'
+              at:
+                type: string
+                format: date-time
+        pendingAction:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+              - open
+              - investigating
+              - escalated
+              - resolved
+            disposition:
+              type: string
+              enum:
+              - none
+              - hold
+              - release
+              - disposal-required
+              - disposed
+      required:
+      - _id
+      - reporter
+      - type
+      - status
+      - disposition
     ObjectId:
       type: string
       pattern: ^[0-9A-Fa-f]{24}$
@@ -2443,6 +4889,7 @@ components:
           enum:
           - donor
           - recipient
+          - volunteer
           - admin
         createdAt:
           type: string
@@ -2460,6 +4907,7 @@ components:
           enum:
           - donor
           - recipient
+          - volunteer
           - admin
         profile:
           type: object
@@ -2590,6 +5038,7 @@ components:
           enum:
           - donor
           - recipient
+          - volunteer
         firstName:
           type: string
           minLength: 1
@@ -2727,6 +5176,19 @@ components:
           updatedAt:
             type: string
             format: date-time
+          deliveryId:
+            $ref: '#/components/schemas/ObjectId'
+          safetyRestricted:
+            type: boolean
+            description: Included for authorized participants when a restriction is active.
+          verifiedDonor:
+            type: object
+            description: Public verification badge. Individual donor names are omitted.
+            properties:
+              type:
+                type: string
+              name:
+                type: string
         required:
         - _id
         - title
@@ -2822,6 +5284,8 @@ components:
         updatedAt:
           type: string
           format: date-time
+        deliveryId:
+          $ref: '#/components/schemas/ObjectId'
         donationId:
           $ref: '#/components/schemas/ObjectId'
         requestId:
@@ -2983,6 +5447,9 @@ components:
           - meat
           - pantry
           - other
+          - prepared
+        safety:
+          $ref: "#/components/schemas/FoodHandlingDeclaration"
         quantity:
           type: object
           properties:
@@ -3007,6 +5474,7 @@ components:
         expiryDate:
           type: string
           format: date-time
+          description: Donor-declared safe consumption deadline.
         pickupWindow:
           type: object
           properties:
@@ -3187,6 +5655,7 @@ components:
         - meat
         - pantry
         - other
+        - prepared
     SearchTerm:
       name: search
       in: query

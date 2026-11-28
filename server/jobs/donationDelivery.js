@@ -57,7 +57,7 @@ function near(donation, recipient) {
 }
 
 async function listingFanout(job, clock) {
-  const donation = await Donation.findById(job.donation);
+  const donation = await Donation.findOne({ _id: job.donation, safetyHold: { $exists: false } });
   if (!donation || effectiveStatus(donation, clock()) !== 'available' || !point(donation.location?.coordinates?.coordinates)) return 'skipped';
   const recipients = User.find({ role: 'recipient', isActive: true, isVerified: true, 'preferences.nearbyDonationAlerts': true })
     .select('role profile.location preferences').lean().cursor({ batchSize: 100 });
@@ -84,7 +84,7 @@ function eligible(event, donation, user, now) {
   switch (event) {
     case 'nearby': return state === 'available' && near(donation, user);
     case 'expiry': return ['available', 'claimed'].includes(state) && deadlineOf(donation) - now <= 2 * hour && (same(donation.donor) || same(donation.claimedBy?.recipient));
-    case 'pickup': return state === 'claimed' && same(donation.claimedBy?.recipient) && +donation.pickupWindow.startTime <= +now + 24 * hour;
+    case 'pickup': return !donation.delivery && state === 'claimed' && same(donation.claimedBy?.recipient) && +donation.pickupWindow.startTime <= +now + 24 * hour;
     case 'overdue': return state === 'expired' && Boolean(donation.claimedBy?.recipient) && (same(donation.donor) || same(donation.claimedBy.recipient));
     case 'claim': return state === 'claimed' && same(donation.donor);
     default: return false;
@@ -93,7 +93,7 @@ function eligible(event, donation, user, now) {
 
 async function context(job, clock, event) {
   const [donation, user] = await Promise.all([
-    Donation.findById(job.donation),
+    Donation.findOne({ _id: job.donation, safetyHold: { $exists: false } }).select('+delivery'),
     User.findOne({ _id: job.user, isVerified: true, isActive: true }).select('role email profile.location profile.phone preferences')
   ]);
   if (!donation || !user || !eligible(event, donation, user, clock())) return null;

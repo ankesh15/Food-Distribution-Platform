@@ -7,7 +7,7 @@ import useLatestRequest from '../useLatestRequest';
 const NotificationContext = createContext();
 export const useNotifications = () => useContext(NotificationContext);
 const normalized = record => ({ ...record, id: record._id, timestamp: record.createdAt });
-export const notificationPath = record => record.donationId ? `/donations/${record.donationId}` :
+export const notificationPath = record => record.deliveryId ? `/deliveries/${record.deliveryId}` : record.donationId ? `/donations/${record.donationId}` :
   record.requestId ? `/requests?request=${record.requestId}` : null;
 
 export const NotificationProvider = ({ children }) => {

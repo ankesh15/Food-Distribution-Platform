@@ -152,7 +152,7 @@ const donations = async (req, res) => {
 
     const sortOptions = { [sortBy]: sortOrder === 'desc' ? -1 : 1, _id: -1 };
 
-    const donations = await Donation.find(query)
+    const donations = await Donation.find(query).select('+safetyHold')
       .sort(sortOptions)
       .limit(parseInt(limit))
       .skip((parseInt(page) - 1) * parseInt(limit))
@@ -175,7 +175,7 @@ const donations = async (req, res) => {
 
 const donation = async (req, res) => {
   try {
-    const donation = await Donation.findById(req.params.id)
+    const donation = await Donation.findById(req.params.id).select('+safetyHold')
       .populate('donor', 'profile.firstName profile.lastName profile.organization email profile.phone')
       .populate('claimedBy.recipient', 'profile.firstName profile.lastName profile.organization email profile.phone');
 
@@ -194,8 +194,16 @@ const removeDonation = async (req, res) => {
   try {
     const io = req.app.get('io');
     const donation = await mutateWithInbox(io, req.id, async session => {
-      const result = await Donation.findOneAndDelete({ _id: req.params.id }, { session });
-      if (!result) throw new HttpError(404, 'Donation not found');
+      const result = await Donation.findOneAndDelete({ _id: req.params.id, safetyHold: { $exists: false }, delivery: { $exists: false } }, { session });
+      if (!result) {
+        if (await Donation.exists({ _id: req.params.id, safetyHold: { $exists: true } }).session(session || null)) {
+          throw new HttpError(409, 'Donation is restricted by a safety incident');
+        }
+        if (await Donation.exists({ _id: req.params.id, delivery: { $exists: true } }).session(session || null)) {
+          throw new HttpError(409, 'Manage this donation from its delivery task');
+        }
+        throw new HttpError(404, 'Donation not found');
+      }
       return {
         result,
         notification: {
@@ -223,7 +231,7 @@ const pickupReminders = async (req, res) => {
     const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
 
     const candidates = Donation.find({
-      status: 'claimed', ...openWindow(today), 'pickupWindow.startTime': { $gte: today, $lte: tomorrow }
+      status: 'claimed', safetyHold: { $exists: false }, delivery: { $exists: false }, ...openWindow(today), 'pickupWindow.startTime': { $gte: today, $lte: tomorrow }
     }).select('claimedBy.recipient expiryDate pickupWindow').lean().cursor({ batchSize: 100 });
     let dispatched = 0;
     let queued = 0;

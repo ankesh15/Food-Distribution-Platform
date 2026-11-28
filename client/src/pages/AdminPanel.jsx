@@ -84,7 +84,10 @@ export default function AdminPanel() {
   return <Box>
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} justifyContent="space-between" alignItems={{ sm: 'center' }} sx={{ mb: 3 }}>
       <Box><Typography component="h1" variant="h2">Platform administration</Typography><Typography color="text.secondary" sx={{ mt: 1 }}>Manage accounts and listings.</Typography></Box>
-      <Button onClick={() => { loadStats(); loadList(); }}>Refresh</Button>
+      <Stack direction="row" useFlexGap flexWrap="wrap">
+        <Button component={Link} to="/deliveries">Delivery operations</Button>
+        <Button onClick={() => { loadStats(); loadList(); }}>Refresh</Button>
+      </Stack>
     </Stack>
     {statsError && <Alert severity="error" sx={{ mb: 2 }}>Statistics could not load. {statsError}</Alert>}
     {stats && <Grid container spacing={2} sx={{ mb: 3 }}>
@@ -100,7 +103,7 @@ export default function AdminPanel() {
       {usersTab ? <>
         <TextField select size="small" label="Role" value={role} onChange={changeFilter(setRole)} sx={{ minWidth: 130 }}>
           <MenuItem value="">All roles</MenuItem>
-          {['donor', 'recipient', 'admin'].map(value => <MenuItem key={value} value={value} sx={{ textTransform: 'capitalize' }}>{value}</MenuItem>)}
+          {['donor', 'recipient', 'volunteer', 'admin'].map(value => <MenuItem key={value} value={value} sx={{ textTransform: 'capitalize' }}>{value}</MenuItem>)}
         </TextField>
         <TextField select size="small" label="Account status" value={account} onChange={changeFilter(setAccount)} sx={{ minWidth: 160 }}>
           <MenuItem value="">All accounts</MenuItem><MenuItem value="true">Active</MenuItem><MenuItem value="false">Deactivated</MenuItem>
@@ -123,9 +126,11 @@ export default function AdminPanel() {
             }}>{member.isActive ? 'Deactivate' : 'Activate'}</Button></TableCell>
           </TableRow>) : rows.map(donation => <TableRow key={donation._id}>
             <TableCell>{donation.title}<Typography variant="caption" display="block">{donation.location?.address?.city}</Typography></TableCell>
-            <TableCell><StatusChip status={donation.status} /></TableCell>
+            <TableCell><StatusChip status={donation.status} />
+              {donation.safetyRestricted && <Typography color="warning.main" variant="caption" display="block">Safety hold</Typography>}
+            </TableCell>
             <TableCell>{donation.donor?.profile?.organization || donation.donor?.profile?.firstName || 'Account unavailable'}</TableCell>
-            <TableCell><Button component={Link} to={`/donations/${donation._id}`}>View</Button><Button color="error" disabled={busy} onClick={() => {
+            <TableCell><Button component={Link} to={`/donations/${donation._id}`}>View</Button><Button color="error" disabled={busy || donation.safetyRestricted} onClick={() => {
               if (window.confirm('Remove this listing as an administrator?')) mutate('delete', `/admin/donations/${donation._id}`);
             }}>Remove</Button></TableCell>
           </TableRow>)}

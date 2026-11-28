@@ -6,7 +6,7 @@ const { donorFields } = require('../donations/repository');
 async function page(query, sort, populate, options, defaultLimit) {
   const { page, limit, skip } = pagination(options, defaultLimit);
   const [donations, total] = await Promise.all([
-    Donation.find(query).sort(sort).limit(limit).skip(skip).populate(populate, donorFields).maxTimeMS(3500),
+    Donation.find(query).select('+safetyHold').sort(sort).limit(limit).skip(skip).populate(populate, donorFields).maxTimeMS(3500),
     Donation.countDocuments(query).maxTimeMS(3500)
   ]);
   return { donations, ...pageInfo(total, page, limit) };
@@ -26,7 +26,7 @@ function claimed(actor, options) {
 
 function pickups(actor, options) {
   const scope = actor.role === 'admin' ? {} : { $or: [{ donor: actor._id }, { 'claimedBy.recipient': actor._id }] };
-  const query = { ...scope, $and: [{ $or: [{ status: 'picked-up' }, { status: 'claimed', ...openWindow(new Date()) }] }] };
+  const query = { ...scope, delivery: { $exists: false }, safetyHold: { $exists: false }, $and: [{ $or: [{ status: 'picked-up' }, { status: 'claimed', ...openWindow(new Date()) }] }] };
   return page(query, { 'pickupWindow.startTime': 1, _id: 1 }, 'donor claimedBy.recipient', options, 20);
 }
 

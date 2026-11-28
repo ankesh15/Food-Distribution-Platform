@@ -20,6 +20,7 @@ async function retryWorkflowInbox(job, clock, io) {
   await saveAndPush({
     _id: job.noticeId, title: job.noticeTitle,
     message: 'Sign in to FoodShare to review this update.',
+    ...(job.delivery && { deliveryId: job.delivery }),
     ...(job.donation && { donationId: job.donation }),
     ...(job.request && { requestId: job.request }),
     read: false, type: 'info', createdAt: job.createdAt || clock()

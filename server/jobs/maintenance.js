@@ -25,7 +25,7 @@ async function maintainDonations(job, clock) {
     { $set: { status: 'expired', expiredAt: now }, $inc: { __v: 1 } });
 
   for (const event of ['listing', 'claim']) {
-    const pending = Donation.find({ [`pendingDelivery.${event}`]: true })
+    const pending = Donation.find({ safetyHold: { $exists: false }, [`pendingDelivery.${event}`]: true })
       .select('donor expiryDate pickupWindow.endTime').lean().limit(500).cursor({ batchSize: 100 });
     for await (const donation of pending) await persistDonationDelivery(donation, event);
   }
@@ -34,6 +34,7 @@ async function maintainDonations(job, clock) {
   const untilPickup = new Date(+now + 24 * hour);
   const recentlyClosed = new Date(+now - 7 * 24 * hour);
   const expiryReminders = Donation.find({
+    safetyHold: { $exists: false },
     status: { $in: ['available', 'claimed'] }, ...openWindow(now), $or: closedWindow(horizon)
   }).select('donor claimedBy.recipient expiryDate pickupWindow.endTime').lean().cursor({ batchSize: 100 });
   for await (const donation of expiryReminders) {
@@ -41,12 +42,14 @@ async function maintainDonations(job, clock) {
     await inboxFor(donation, 'expiry', deadline, +deadline);
   }
   const upcoming = Donation.find({
-    status: 'claimed', ...openWindow(now), 'pickupWindow.startTime': { $gte: now, $lte: untilPickup }
+    safetyHold: { $exists: false },
+    status: 'claimed', delivery: { $exists: false }, ...openWindow(now), 'pickupWindow.startTime': { $gte: now, $lte: untilPickup }
   }).select('claimedBy.recipient expiryDate pickupWindow').lean().cursor({ batchSize: 100 });
   for await (const donation of upcoming) {
     for (const reminder of pickupJobs(donation)) await enqueue(reminder);
   }
   const missed = Donation.find({
+    safetyHold: { $exists: false },
     status: 'expired', expiredAt: { $gte: recentlyClosed }, 'claimedBy.recipient': { $ne: null },
     expiryDate: { $gte: recentlyClosed }, 'pickupWindow.endTime': { $gte: recentlyClosed }
   }).select('donor claimedBy.recipient').lean().cursor({ batchSize: 100 });

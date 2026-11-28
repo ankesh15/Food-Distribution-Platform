@@ -20,4 +20,4 @@ async function atomicWhenSupported(connection, work) {
   return value;
 }
 
-module.exports = { atomicWhenSupported };
+module.exports = { atomicWhenSupported, supportsTransactions };

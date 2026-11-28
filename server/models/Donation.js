@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const rules = require('../../shared/food-safety.json');
 const { statuses, effectiveStatus } = require('../utils/donationStatus');
 
 const donationSchema = new mongoose.Schema({
@@ -22,7 +23,7 @@ const donationSchema = new mongoose.Schema({
   foodType: {
     type: String,
     required: true,
-    enum: ['fresh', 'canned', 'frozen', 'baked', 'dairy', 'produce', 'meat', 'pantry', 'other']
+    enum: rules.categories
   },
   quantity: {
     amount: {
@@ -34,13 +35,30 @@ const donationSchema = new mongoose.Schema({
     unit: {
       type: String,
       required: true,
-      enum: ['pounds', 'kilograms', 'servings', 'items', 'boxes', 'containers']
+      enum: rules.units
     }
   },
   allergens: [{
     type: String,
-    enum: ['nuts', 'dairy', 'gluten', 'soy', 'eggs', 'shellfish', 'wheat', 'fish', 'none']
+    enum: rules.allergens
   }],
+  delivery: { type: mongoose.Schema.Types.ObjectId, ref: 'Delivery', select: false },
+  organization: { type: mongoose.Schema.Types.ObjectId, ref: 'Organization', select: false },
+  safety: new mongoose.Schema({
+    dietary: { type: String, enum: rules.dietary, required: true },
+    storage: { type: String, enum: rules.storage, required: true },
+    packaging: { type: String, enum: rules.packaging, required: true },
+    handlingAcknowledged: { type: Boolean, required: true, validate: value => value === true }
+  }, { _id: false }),
+  safetyRevision: { type: Number, select: false },
+  lastSafetyAction: { type: mongoose.Schema.Types.ObjectId, select: false },
+  rejectionIncident: { type: mongoose.Schema.Types.ObjectId, select: false },
+  safetyHold: {
+    type: new mongoose.Schema({
+      incident: { type: mongoose.Schema.Types.ObjectId, ref: 'Incident', required: true },
+      disposition: { type: String, enum: ['hold', 'disposal-required', 'disposed'], required: true }
+    }, { _id: false }), select: false
+  },
   preparationDate: {
     type: Date,
     required: true
@@ -207,6 +225,10 @@ donationSchema.pre('save', function(next) {
 donationSchema.set('toJSON', { virtuals: true, transform(doc, value) {
   value.status = effectiveStatus(value);
   delete value.pendingDelivery;
+  delete value.organization;
+  delete value.delivery;
+  if (value.safetyHold) value.safetyRestricted = true;
+  delete value.safetyHold;
   return value;
 } });
 

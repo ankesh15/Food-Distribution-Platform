@@ -1,3 +1,4 @@
+import rules from '../../../shared/food-safety.json';
 import { allowsDonationAction } from '../donationActions';
 import { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -102,7 +103,7 @@ const Donations = () => {
     setPage(value);
   };
 
-  const foodTypes = ['fresh', 'canned', 'frozen', 'baked', 'dairy', 'produce', 'meat', 'pantry', 'other'];
+  const foodTypes = rules.categories;
 
 
   return (

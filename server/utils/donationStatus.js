@@ -12,7 +12,7 @@ const openWindow = now => Object.fromEntries(deadlines.map(field => [field, { $g
 /** @param {Date} now */
 const closedWindow = now => deadlines.map(field => ({ [field]: { $lte: now } }));
 // Aggregations compare BSON types directly, unlike the date filters used by find().
-/** @param {Date} now */
+/** @param {Date | '$$NOW'} now */
 const openWindowExpression = now => ({
   $and: deadlines.map(field => ({
     $and: [{ $eq: [{ $type: `$${field}` }, 'date'] }, { $gt: [`$${field}`, now] }]

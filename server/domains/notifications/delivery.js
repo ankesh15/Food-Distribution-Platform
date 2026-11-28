@@ -6,11 +6,11 @@ const { errorName, writeLog } = require('../../utils/logger');
 
 const { atomicWhenSupported } = require('../../utils/transaction');
 
-function inboxRows({ users, title, message, donationId, requestId }, correlation = randomUUID()) {
+function inboxRows({ users, title, message, donationId, requestId, deliveryId }, correlation = randomUUID()) {
   const ids = [...new Set(users.filter(Boolean).map(String))];
   return ids.map(user => ({
-    _id: inboxId(`workflow:${correlation}:${donationId || requestId || ''}:${title}:${user}`),
-    user, title, message, donationId, requestId
+    _id: inboxId(`workflow:${correlation}:${deliveryId || donationId || requestId || ''}:${title}:${user}`),
+    user, title, message, donationId, requestId, deliveryId
   }));
 }
 
@@ -31,7 +31,7 @@ async function deliver(io, notification, requestId) {
     try {
       for (const row of rows) await enqueue({
         key: `workflow-inbox:${row._id}`, kind: 'workflow-inbox', noticeId: row._id, noticeTitle: row.title,
-        user: row.user, donation: row.donationId, request: row.requestId
+        user: row.user, donation: row.donationId, request: row.requestId, delivery: row.deliveryId
       });
     } catch (failure) {
       writeLog('error', 'notification_retry_enqueue_failed', { requestId, error: errorName(failure) });
@@ -43,12 +43,12 @@ async function deliver(io, notification, requestId) {
 async function mutateWithInbox(io, requestId, mutate) {
   const { result, records, notification, alreadyPersisted } = await atomicWhenSupported(Notification.db, async session => {
     const { result, notification } = await mutate(session);
-    const records = session ? await Notification.insertMany(inboxRows(notification, requestId), { session }) : [];
+    const records = notification && session ? await Notification.insertMany(inboxRows(notification, requestId), { session }) : [];
     return { result, records, notification, alreadyPersisted: Boolean(session) };
   });
   result.$session?.(null);
   if (alreadyPersisted) publish(io, records, requestId);
-  else await deliver(io, notification, requestId);
+  else if (notification) await deliver(io, notification, requestId);
   return result;
 }
 

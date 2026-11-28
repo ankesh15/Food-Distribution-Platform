@@ -5,6 +5,7 @@ const schema = new mongoose.Schema({
   title: { type: String, required: true, maxlength: 120 },
   message: { type: String, required: true, maxlength: 500 },
   type: { type: String, default: 'info' },
+  deliveryId: { type: mongoose.Schema.Types.ObjectId, ref: 'Delivery' },
   donationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Donation' },
   requestId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodRequest' },
   read: { type: Boolean, default: false }

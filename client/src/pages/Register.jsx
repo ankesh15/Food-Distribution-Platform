@@ -279,7 +279,8 @@ const Register = () => {
                       sx={{ borderRadius: 2 }}
                     >
                       <MenuItem value="donor">Food Donor (Restaurant/Store)</MenuItem>
-                      <MenuItem value="recipient">Recipient Group (NGO/Shelter)</MenuItem>
+                      <MenuItem value="recipient">Recipient (individual, NGO or shelter)</MenuItem>
+                      <MenuItem value="volunteer">Delivery volunteer</MenuItem>
                     </Select>
                   </FormControl>
                 </Grid>

@@ -22,3 +22,17 @@ test('production validates exact origins and secure host-only cookie settings', 
   expect(verified.status).toBe(0);
   expect(JSON.parse(verified.stdout)).toEqual({ refreshCookie: '__Host-foodshare-refresh', cookieOptions: { secure: true, httpOnly: true, sameSite: 'lax', path: '/' } });
 });
+
+test('production requires a correctly formed evidence encryption key and validates safety policy bounds', () => {
+  const source = "const settings = require('./server/config/foodSafety'); settings.verificationDocumentKey(); settings.foodSafetyPolicy();";
+  const base = { PATH: process.env.PATH, NODE_ENV: 'production' };
+  const run = settings => spawnSync(process.execPath, ['-e', source], {
+    cwd: require('path').join(__dirname, '../..'), env: { ...base, ...settings }, encoding: 'utf8'
+  });
+  expect(run({}).status).toBe(1);
+  expect(run({ FOODSHARE_VERIFICATION_DOCUMENT_KEY: 'a'.repeat(64) }).status).toBe(1);
+  const key = require('node:crypto').randomBytes(32).toString('hex');
+  expect(run({ FOODSHARE_VERIFICATION_DOCUMENT_KEY: key, FOODSHARE_VERIFICATION_RETENTION_DAYS: '0' }).status).toBe(1);
+  expect(run({ FOODSHARE_VERIFICATION_DOCUMENT_KEY: key, FOODSHARE_REQUIRE_VERIFIED_DONORS: 'yes' }).status).toBe(1);
+  expect(run({ FOODSHARE_VERIFICATION_DOCUMENT_KEY: key, FOODSHARE_MAX_PREPARED_HOURS: '16' }).status).toBe(0);
+});

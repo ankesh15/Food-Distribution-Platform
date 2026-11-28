@@ -1,12 +1,12 @@
 import { allowsDonationAction } from '../donationActions';
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Navigate, Link } from 'react-router-dom';
 import { Box, Typography, Button, Card, CardContent, Stack, Grid, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
 import { useAuth, apiError } from '../context/AuthContext';
 import PageFeedback from '../components/PageFeedback';
 import StatusChip from '../components/StatusChip';
 
-export default function Dashboard() {
+function AccountDashboard() {
   const { user, api } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -30,6 +30,7 @@ export default function Dashboard() {
       <Typography component="h1" variant="h2" sx={{ my: 1 }}>Welcome back, {user.profile?.firstName}.</Typography>
       <Typography sx={{ color: '#cbd5e1', maxWidth: 600 }}>Make good food go further. Manage listings, arrange collection, and follow every donation from reservation to completion.</Typography>
       <Stack direction="row" spacing={2} sx={{ mt: 3 }} useFlexGap flexWrap="wrap">
+        <Button component={Link} to="/deliveries">Delivery tasks</Button>
         {user.role !== 'recipient' && <Button variant="contained" component={Link} to="/create-donation">Share surplus food</Button>}
         <Button variant="outlined" component={Link} to="/donations" sx={{ color: 'white', borderColor: '#64748b' }}>Find available food</Button>
         <Button component={Link} to="/volunteers" sx={{ color: '#6ee7b7' }}>Manage pickups →</Button>
@@ -50,9 +51,15 @@ export default function Dashboard() {
       <Stack direction="row" justifyContent="space-between" sx={{ mb: 2 }}><Typography variant="h3" component="h2">{user.role === 'recipient' ? 'Your claimed donations' : user.role === 'admin' ? 'Platform donations' : 'Your donations'}</Typography><Button onClick={load}>Refresh</Button></Stack>
       {!data.donations.length ? <PageFeedback empty="No donations yet. Browse the food feed or share your first listing to get started." /> : <Card><TableContainer><Table>
         <TableHead><TableRow><TableCell>Donation</TableCell><TableCell>Status</TableCell><TableCell>Pickup window</TableCell><TableCell align="right">Manage</TableCell></TableRow></TableHead>
-        <TableBody>{data.donations.map(d => <TableRow key={d._id} hover><TableCell><Typography fontWeight={700}>{d.title}</Typography><Typography variant="caption">{d.quantity.amount} {d.quantity.unit} · {d.location.address.city}</Typography></TableCell><TableCell><StatusChip status={d.status} /></TableCell><TableCell>{new Date(d.pickupWindow.startTime).toLocaleString()}<Typography variant="caption" display="block">until {new Date(d.pickupWindow.endTime).toLocaleString()}</Typography></TableCell><TableCell align="right"><Button component={Link} to={`/donations/${d._id}`}>View</Button>{user._id === (d.donor?._id || d.donor) && allowsDonationAction('edit', d.status) && <Button component={Link} to={`/donations/${d._id}/edit`}>Edit</Button>}</TableCell></TableRow>)}</TableBody>
+        <TableBody>{data.donations.map(d => <TableRow key={d._id} hover><TableCell><Typography fontWeight={700}>{d.title}</Typography><Typography variant="caption">{d.quantity.amount} {d.quantity.unit} · {d.location.address.city}</Typography></TableCell><TableCell><StatusChip status={d.status} /></TableCell><TableCell>{new Date(d.pickupWindow.startTime).toLocaleString()}<Typography variant="caption" display="block">until {new Date(d.pickupWindow.endTime).toLocaleString()}</Typography></TableCell><TableCell align="right"><Button component={Link} to={`/donations/${d._id}`}>View</Button>{user._id === (d.donor?._id || d.donor) && !d.safetyRestricted && allowsDonationAction('edit', d.status) && <Button component={Link} to={`/donations/${d._id}/edit`}>Edit</Button>}</TableCell></TableRow>)}</TableBody>
       </Table></TableContainer></Card>}
       <Stack direction="row" justifyContent="center" spacing={2} sx={{ mt: 3 }}><Button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Previous</Button><Typography sx={{ py: 1 }}>Page {page} of {Math.max(data.totalPages, 1)}</Typography><Button disabled={page >= data.totalPages} onClick={() => setPage(p => p + 1)}>Next</Button></Stack>
     </>}
   </Box>;
+}
+
+export default function Dashboard() {
+  const { user } = useAuth();
+  if (user?.role === 'volunteer') return <Navigate to="/deliveries" replace />;
+  return <AccountDashboard />;
 }

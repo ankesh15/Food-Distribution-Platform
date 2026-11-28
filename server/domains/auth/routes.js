@@ -23,7 +23,7 @@ router.use((req, res, next) => req.method === 'POST' || req.method === 'DELETE' 
 router.post('/register', [
   emailField(), passwordField(),
   ...['firstName', 'lastName'].map(key => body(key).isString().bail().trim().isLength({ min: 1, max: 100 })),
-  body('role').isString().bail().isIn(['donor', 'recipient']),
+  body('role').isString().bail().isIn(['donor', 'recipient', 'volunteer']),
   body('address').optional().isString().bail().trim().isLength({ max: 200 }),
   body('phone').optional().isString().bail().matches(/^(|[+]?[1-9][\d]{0,15})$/),
   body('organization').optional().isString().bail().trim().isLength({ max: 100 }),

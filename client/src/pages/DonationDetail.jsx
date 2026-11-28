@@ -1,6 +1,6 @@
 import { allowsDonationAction } from '../donationActions';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { assetUrl } from '../config';
 import { useAuth } from '../context/AuthContext';
 import StatusChip from '../components/StatusChip';
@@ -112,7 +112,7 @@ const DonationDetail = () => {
   const isClaimedByMe = Boolean(user && (donation.claimedBy?.recipient?._id || donation.claimedBy?.recipient) === user._id);
   const isOwner = Boolean(user && (donation.donor?._id || donation.donor) === user._id);
   const hasClaim = Boolean(donation.claimedBy?.recipient);
-  const allows = action => allowsDonationAction(action, donation.status, hasClaim);
+  const allows = action => !donation.safetyRestricted && !donation.deliveryId && allowsDonationAction(action, donation.status, hasClaim);
   const ownerActions = isOwner && ['edit', 'cancel', 'delete'].some(allows);
   const canClaim = allows('claim') && (!user || (isRecipient && !isOwner));
   const claimantActions = isRecipient && isClaimedByMe && ['pickup', 'complete'].some(allows);
@@ -184,13 +184,13 @@ const DonationDetail = () => {
                     Preparation Time
                   </Typography>
                   <Typography variant="body1" sx={{ fontWeight: 700, mt: 0.5, color: 'text.primary' }}>
-                    {new Date(donation.preparationDate).toLocaleDateString()}
+                    {new Date(donation.preparationDate).toLocaleString()}
                   </Typography>
                 </Grid>
 
                 <Grid size={{ xs: 6, sm: 6 }} >
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                    Expiry Limit
+                    Safe consumption deadline
                   </Typography>
                   <Typography 
                     variant="body1" 
@@ -200,7 +200,7 @@ const DonationDetail = () => {
                       color: new Date(donation.expiryDate) < new Date() ? '#ef4444' : 'text.primary' 
                     }}
                   >
-                    {new Date(donation.expiryDate).toLocaleDateString()}
+                    {new Date(donation.expiryDate).toLocaleString()}
                   </Typography>
                 </Grid>
 
@@ -226,6 +226,13 @@ const DonationDetail = () => {
                     {namedAllergens.length > 0 && allergens.includes('none') && <Alert severity="warning" sx={{ mt: 1 }}>This listing has conflicting allergen information. Verify it with the donor.</Alert>}
                   </Grid>
 
+                <Box sx={{ mt: 2 }}>
+                  <Typography variant="subtitle2">Donor handling declaration</Typography>
+                  {donation.safety ? <>
+                    <Typography variant="body2">Dietary classification: {donation.safety.dietary}. Required storage: {donation.safety.storage}. Packaging: {donation.safety.packaging}.</Typography>
+                    <Typography variant="body2" color="text.secondary">The donor supplied this information. Check the food, packaging and storage conditions before accepting it.</Typography>
+                  </> : <Typography variant="body2" color="text.secondary">No handling declaration was provided for this listing.</Typography>}
+                </Box>
                 {donation.specialInstructions && (
                   <Grid size={{ xs: 12 }} >
                     <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', mb: 0.5 }}>
@@ -323,6 +330,7 @@ const DonationDetail = () => {
                   <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary' }}>
                     {donation.donor.profile?.firstName} {donation.donor.profile?.lastName}
                   </Typography>
+                  {donation.verifiedDonor && <Chip sx={{ mt: 1 }} color="success" variant="outlined" label={donation.verifiedDonor.name ? `Verified profile · ${donation.verifiedDonor.name}` : 'Verified donor'} />}
                   {donation.donor.profile?.phone && <Typography sx={{ mt: 1 }}><a href={`tel:${donation.donor.profile.phone}`}>{donation.donor.profile.phone}</a></Typography>}
                   {donation.donor.profile?.organization && (
                     <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.2 }}>
@@ -361,6 +369,15 @@ const DonationDetail = () => {
               </Card>
             )}
 
+            {donation.deliveryId && <Button component={Link} to={`/deliveries/${donation.deliveryId}`} variant="outlined" sx={{ mb: 2 }}>Manage volunteer delivery</Button>}
+            {!donation.deliveryId && !donation.safetyRestricted && isClaimedByMe && donation.status === 'claimed' &&
+              <Button component={Link} to={`/deliveries?donation=${id}`} variant="outlined" sx={{ mb: 2 }}>Request volunteer delivery</Button>}
+            {donation.safetyRestricted && <Alert severity="warning">This donation is on safety hold. Do not hand over or distribute it.</Alert>}
+            {user && user.role !== 'admin' && <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} sx={{ mb: 2 }}>
+              <Button component={Link} to={`/safety?donation=${id}`}>Report a concern</Button>
+              {isClaimedByMe && !donation.safetyRestricted && ['claimed', 'picked-up', 'expired'].includes(donation.status) &&
+                <Button color="error" component={Link} to={`/safety?donation=${id}&type=donation-rejection`}>Reject donation</Button>}
+            </Stack>}
             {isClaimedByMe && donation.status === 'expired' && <Alert severity="info">The pickup window has closed. This donation can no longer be collected.</Alert>}
             {/* 5. Control buttons actions (BUG-13) */}
             {(ownerActions || canClaim || claimantActions) && (

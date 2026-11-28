@@ -1,3 +1,4 @@
+import rules from '../../../shared/food-safety.json';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -50,7 +51,7 @@ const CreateDonation = () => {
     getDonationById(id, controller.signal).then(data => {
       if (controller.signal.aborted) return;
       const donation = data?.donation;
-      if (!donation || (donation.donor?._id || donation.donor) !== user._id || donation.status !== 'available') {
+      if (!donation || (donation.donor?._id || donation.donor) !== user._id || donation.status !== 'available' || donation.safetyRestricted) {
         setLoadError(data?.error || 'Only your available donations can be edited.');
       } else setFormData({ ...donation, allergens: donation.allergens || [], images: donation.images || [], tags: donation.tags || [], preparationDate: new Date(donation.preparationDate), expiryDate: new Date(donation.expiryDate), pickupWindow: { startTime: new Date(donation.pickupWindow.startTime), endTime: new Date(donation.pickupWindow.endTime) } });
       setFetching(false);
@@ -94,17 +95,7 @@ const CreateDonation = () => {
 
   const [newTag, setNewTag] = useState('');
 
-  const foodTypes = [
-    'fresh', 'canned', 'frozen', 'baked', 'dairy', 'produce', 'meat', 'pantry', 'other'
-  ];
-
-  const units = [
-    'servings', 'items', 'kilograms', 'pounds', 'boxes', 'containers'
-  ];
-
-  const allergenOptions = [
-    'nuts', 'dairy', 'gluten', 'soy', 'eggs', 'shellfish', 'wheat', 'fish', 'none'
-  ];
+  const { categories: foodTypes, units, allergens: allergenOptions } = rules;
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({
@@ -195,6 +186,9 @@ const CreateDonation = () => {
   const validateForm = () => {
     if (!formData.title.trim()) return 'Title is required';
     if (!formData.description.trim()) return 'Description is required';
+    if (!formData.safety?.dietary || !formData.safety?.storage || !formData.safety?.packaging ||
+        !formData.safety.handlingAcknowledged) return 'Complete the food handling declaration';
+    if (formData.safety.packaging === 'compromised') return 'Food with damaged or open packaging cannot be listed';
     if (!formData.foodType) return 'Food type is required';
     if (!Number.isFinite(Number(formData.quantity.amount)) || Number(formData.quantity.amount) < 0.1) return 'Quantity must be at least 0.1';
     if (formData.allergens.includes('none') && formData.allergens.length > 1) return 'None cannot be combined with named allergens';
@@ -421,6 +415,7 @@ const CreateDonation = () => {
                     fullWidth
                     label="Quantity"
                     type="number"
+                    inputProps={{ min: 0.1, step: "any" }}
                     value={formData.quantity.amount}
                     onChange={(e) => handleNestedChange('quantity', 'amount', e.target.value)}
                     required
@@ -460,11 +455,33 @@ const CreateDonation = () => {
 
                 <Grid size={{ xs: 12, sm: 6 }} >
                   <DateTimePicker
-                    label="Expiry Time Limit"
+                    label="Safe consumption deadline"
                     value={formData.expiryDate}
                     onChange={(newValue) => handleInputChange('expiryDate', newValue)}
                     minDateTime={new Date()}
                     slotProps={{ textField: { fullWidth: true } }}
+                  />
+                </Grid>
+
+                {[
+                  ['dietary', 'Dietary classification', rules.dietary],
+                  ['storage', 'Required storage', rules.storage],
+                  ['packaging', 'Packaging condition', rules.packaging]
+                ].map(([key, label, options]) => (
+                  <Grid key={key} size={{ xs: 12, sm: 4 }}>
+                    <TextField select required fullWidth label={label} value={formData.safety?.[key] || ''}
+                      onChange={event => handleNestedChange('safety', key, event.target.value)}>
+                      {options.map(option => (
+                        <MenuItem key={option} value={option}>{option === 'compromised' ? 'Damaged or open' : option}</MenuItem>
+                      ))}
+                    </TextField>
+                  </Grid>
+                ))}
+                <Grid size={12}>
+                  <FormControlLabel
+                    control={<Checkbox checked={formData.safety?.handlingAcknowledged === true}
+                      onChange={event => handleNestedChange('safety', 'handlingAcknowledged', event.target.checked)} />}
+                    label="I confirm I followed appropriate handling and storage practices and entered an accurate safe consumption deadline."
                   />
                 </Grid>
 

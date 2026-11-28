@@ -1,7 +1,7 @@
 import type statuses from "./donation-statuses.json";
 
 export type DonationStatus = keyof typeof statuses;
-export type AccountRole = "donor" | "recipient" | "admin";
+export type AccountRole = "donor" | "recipient" | "volunteer" | "admin";
 
 export interface Account {
   _id: string;

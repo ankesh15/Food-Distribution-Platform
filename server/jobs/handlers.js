@@ -1,13 +1,17 @@
 const { sendQueuedAccountLink } = require('./accountDelivery');
 const { listingFanout, sendInbox, sendProvider, providers } = require('./donationDelivery');
 const { maintainDonations, maintainRetention } = require('./maintenance');
+const { expireUnavailable } = require('../domains/logistics/workflow');
 const { retryWorkflowInbox } = require('./inboxDelivery');
 
 function createHandlers(io) {
   const handlers = {
     'account-link': sendQueuedAccountLink,
     'listing-fanout': listingFanout,
-    'donation-maintenance': maintainDonations,
+    'donation-maintenance': async (job, clock) => {
+      await maintainDonations(job, clock);
+      await expireUnavailable(io, clock());
+    },
     retention: maintainRetention,
     inbox: (job, clock) => sendInbox(job, clock, io),
     'workflow-inbox': (job, clock) => retryWorkflowInbox(job, clock, io)

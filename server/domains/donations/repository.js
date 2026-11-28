@@ -5,13 +5,13 @@ const { condition } = require('./lifecycle');
 const { pagination, pageInfo, escapeRegex } = require('../../utils/query');
 
 const donorFields = 'profile.firstName profile.lastName profile.organization';
-const listingFields = 'title description foodType quantity preparationDate expiryDate pickupWindow allergens isUrgent tags images donor status createdAt location';
+const listingFields = 'title description foodType quantity preparationDate expiryDate pickupWindow allergens isUrgent tags images donor safety status createdAt location';
 
 async function list(options) {
   const { status, foodType, search, latitude, longitude, maxDistance = 50,
     isUrgent, sortBy = 'createdAt', sortOrder = 'desc' } = options;
   const { page, limit, skip } = pagination(options, 10);
-  const query = {};
+  const query = { safetyHold: { $exists: false } };
   applyStatus(query, status);
   if (foodType) query.foodType = foodType;
   if (isUrgent !== undefined) query.isUrgent = isUrgent === 'true';
@@ -33,7 +33,7 @@ async function list(options) {
 }
 
 function find(id, session) {
-  return Donation.findById(id, null, { session });
+  return Donation.findById(id, null, { session }).select('+safetyHold +organization +delivery');
 }
 
 function modify(action, donation, actor, now, values, session) {

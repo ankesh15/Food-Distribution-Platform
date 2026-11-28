@@ -12,12 +12,13 @@ const schema = new Schema({
   deadline: Date,
   attempts: { type: Number, default: 0 },
   leaseToken: { type: String, select: false },
+  delivery: { type: Schema.Types.ObjectId, ref: 'Delivery' },
   donation: { type: Schema.Types.ObjectId, ref: 'Donation' },
   request: { type: Schema.Types.ObjectId, ref: 'FoodRequest' },
   noticeId: { type: Schema.Types.ObjectId },
   noticeTitle: { type: String, enum: [
     'Donation claimed', 'Food picked up', 'Donation completed', 'Donation cancelled',
-    'Supplies committed', 'Request reopened', 'Request updated', 'Listing removed'
+    'Supplies committed', 'Request reopened', 'Request updated', 'Listing removed', 'Donation safety update', 'Delivery coordination update'
   ] },
   user: { type: Schema.Types.ObjectId, ref: 'User' },
   event: { type: String, enum: ['nearby', 'expiry', 'pickup', 'overdue'] },

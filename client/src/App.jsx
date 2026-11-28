@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -24,12 +24,17 @@ import Volunteers from './pages/Volunteers';
 import Analytics from './pages/Analytics';
 import MapPage from './pages/MapPage';
 import Notifications from './pages/Notifications';
+import Verification from './pages/Verification';
+import SafetyCases from './pages/SafetyCases';
 import AccountSecurity from './pages/AccountSecurity';
 
 // Context
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { NotificationProvider } from './context/NotificationContext';
 import { TrackingProvider } from './context/TrackingContext';
+
+const DeliveryDashboard = lazy(() => import('./pages/logistics/DeliveryDashboard'));
+const DeliveryDetail = lazy(() => import('./pages/logistics/DeliveryDetail'));
 
 // Create a modern SaaS theme
 const theme = createTheme({
@@ -224,6 +229,10 @@ function App() {
                 <Route path="/donations/:id" element={<LayoutWrapper><DonationDetail /></LayoutWrapper>} />
 
                 <Route path="/donations/:id/edit" element={<ProtectedRoute roles={['donor', 'admin']}><DashboardLayout><CreateDonation /></DashboardLayout></ProtectedRoute>} />
+                <Route path="/deliveries" element={<ProtectedRoute><DashboardLayout><Suspense fallback={<CircularProgress aria-label="Loading delivery logistics" />}><DeliveryDashboard /></Suspense></DashboardLayout></ProtectedRoute>} />
+                <Route path="/deliveries/:id" element={<ProtectedRoute><DashboardLayout><Suspense fallback={<CircularProgress aria-label="Loading delivery logistics" />}><DeliveryDetail /></Suspense></DashboardLayout></ProtectedRoute>} />
+                <Route path="/verification" element={<ProtectedRoute><DashboardLayout><Verification /></DashboardLayout></ProtectedRoute>} />
+                <Route path="/safety" element={<ProtectedRoute><DashboardLayout><SafetyCases /></DashboardLayout></ProtectedRoute>} />
                 <Route path="/notifications" element={<ProtectedRoute><DashboardLayout><Notifications /></DashboardLayout></ProtectedRoute>} />
                 <Route path="*" element={<LayoutWrapper><Box sx={{ p: 6, textAlign: 'center' }}><h1>Page not found</h1><p>This page may have moved. <a href="/donations">Browse available food</a>.</p></Box></LayoutWrapper>} />
                 {/* Protected Portal Routes */}

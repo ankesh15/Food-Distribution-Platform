@@ -23,7 +23,7 @@ export default function Notifications() {
             <Typography sx={{ my: 1 }}>{n.message}</Typography>
             <Typography variant="caption" color="text.secondary">{new Date(n.timestamp).toLocaleString()}</Typography>
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
-              {destination && <Button component={Link} to={destination} onClick={() => { if (!n.read) markAsRead(n.id); }}>{n.donationId ? 'View donation' : 'View request'}</Button>}
+              {destination && <Button component={Link} to={destination} onClick={() => { if (!n.read) markAsRead(n.id); }}>{n.deliveryId ? 'View delivery' : n.donationId ? 'View donation' : 'View request'}</Button>}
               {!n.read && <Button onClick={() => markAsRead(n.id)} disabled={busy}>Mark read</Button>}
               <Button color="error" onClick={() => deleteNotification(n.id)} disabled={busy}>Delete</Button>
             </Stack>

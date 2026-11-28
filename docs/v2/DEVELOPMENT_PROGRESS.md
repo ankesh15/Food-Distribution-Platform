@@ -120,3 +120,37 @@ This report records completed phases in chronological order. See the [repository
 | Remaining issues and blockers | Verify real providers, hosted staging and workload capacity. A provider can accept a duplicate after an ambiguous timeout or lost acknowledgement. Shared Socket.IO, rate limits and storage remain prerequisites for multi-instance deployment. |
 | Manual verification steps | Test queued work across a staging restart, verify the expiry predicates with the worker paused, exercise nearby consent and provider failures, review queue health alerts and verify the backed-up upload volume. [Deployment operations](06_BACKGROUND_JOBS.md#deployment-and-operations) |
 | Recommended next phase | Staging deployment and operational verification after authorization. |
+
+## 2026-11-28 · Phase 7 food safety and verification
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | Listings lacked complete handling declarations and organizational receiving checks. Organization labels were self-reported, and the platform lacked private evidence, structured complaints and safety holds. |
+| Changes implemented | Added donor and organization profiles, private verification evidence, administrative decisions, claim and pickup eligibility, participant rejections, incident investigation, disposition tracking and private safety alerts. |
+| Files created, modified or removed | Created the [Phase 7 report](07_FOOD_SAFETY_AND_VERIFICATION.md), organization and incident modules and models, shared safety definitions, verification and incident pages, and regression tests. Changed donation paths, admin tools, reminders, uploads, environment and deployment examples, and the [HTTP API specification](../api/openapi.yaml). No files removed. |
+| Reasons for important changes | Reused existing dates and lifecycle states. Separate holds preserve investigation evidence and stop handover independently of background jobs. Existing individual recipients retain direct pickup. |
+| Security implications | Production evidence is encrypted with a dedicated key. Owner/admin access and evidence expiry are checked on every download. Admin self-review is denied. Incident details stay private, and safety alerts exclude complaint and investigation text. |
+| Database migration requirements | Three new collections with owner uniqueness, evidence expiry, and status or history indexes. Startup initializes them. Existing documents need no rewrite. Use a replica set for atomic incident, donation and inbox updates. |
+| Environment configuration changes | Production requires `FOODSHARE_VERIFICATION_DOCUMENT_KEY`. Declaration and verified-donor requirements are optional during rollout. Configurable prepared-food deadline limits and evidence retention are documented. |
+| Commands executed | Full backend/frontend tests, server syntax, lint, type and format checks, a production build, Docker image build and offline configuration smoke, OpenAPI schema/ref validation, and whitespace checks. [Commands and outcomes](07_FOOD_SAFETY_AND_VERIFICATION.md#files-and-verification) |
+| Actual test results | 120 backend and 36 frontend tests passed. All other checks above passed. Vite retained a main chunk size warning and Node emitted its existing `punycode` warning. |
+| Remaining issues and blockers | Production secret provisioning, hosted staging, local compliance review, and operational rehearsal remain pending. |
+| Manual verification steps | Verify evidence isolation and expiry, compatible and incompatible handovers, claimant rejection, confirmed disposal, and mobile layouts. [Staging checks](07_FOOD_SAFETY_AND_VERIFICATION.md#manual-staging-verification) |
+| Recommended next phase | Run the staging rollout and incident-response rehearsal after authorization. |
+
+## 2026-11-29 · Phase 8 volunteer and delivery logistics
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | The pickup board handled direct collection only. Volunteer enrollment, task matching, courier assignment, verified handovers, tracking and private participant messaging were absent. |
+| Changes implemented | Added a volunteer role and approval process, profile and availability, task recommendations, delivery state transitions and audit events, pickup and delivery codes, consent-based location sharing, configured road routing, scoped chat and reports, and delivery views for each participant. |
+| Files created, modified or removed | Added the [Phase 8 logistics report](08_VOLUNTEER_AND_LOGISTICS.md), six models, the backend logistics domain, client logistics screens, shared rules and regression tests. Updated authentication, verification, donation coordination, incidents, notifications, background maintenance, deployment documentation and the [HTTP API specification](../api/openapi.yaml). No files removed. |
+| Reasons for important changes | Linked the donation and delivery in one transaction so courier assignment and direct pickup cannot compete. Scoped chat and location to the current assignment and kept one latest device fix. |
+| Security implications | Administrative approval gates volunteer work. Handover codes are hashed, time-limited and attempt-limited. Exact addresses and live fixes require current assignment membership. Socket payloads carry only a task identifier. |
+| Database migration requirements | Startup creates the additive collections and indexes. Existing records need no rewrite. Volunteer delivery writes require a MongoDB replica set or sharded cluster. Direct pickup continues on standalone MongoDB. |
+| Environment configuration changes | Optional `FOODSHARE_OSRM_URL` for road overlays. Hosted device geolocation requires HTTPS. Existing Phase 7 evidence encryption still applies. |
+| Commands executed | Full regression suites, final client rerun, lint, types, format and syntax checks, production and Docker builds, offline container smoke, OpenAPI validation and whitespace checks. [Commands and outcomes](08_VOLUNTEER_AND_LOGISTICS.md#files-and-verification) |
+| Actual test results | 131 backend and 41 frontend tests passed. Builds and checks passed. The existing Vite chunk-size and Node deprecation warnings remain. |
+| Remaining issues and blockers | Hosted staging, mobile geolocation, live routing and operator approval, retention and incident procedures remain pending. |
+| Manual verification steps | Stage the donor, recipient, volunteer and administrator sessions and volunteer approval, test reassignment, both handover codes, consent and expiry, failure reporting and restoration of direct pickup. [Staging walkthrough](08_VOLUNTEER_AND_LOGISTICS.md#deployment-and-manual-verification) |
+| Recommended next phase | Rehearse deployment and courier operations on staging after authorization. |

@@ -472,3 +472,13 @@ test('dedicated authentication limiter rejects repeated failed logins', async ()
   for (let i = 0; i < 31; i++) result = await authPost(app, 'login').send({ email: `missing-${i}@example.com`, password: 'incorrect' });
   expect(result.status).toBe(429);
 });
+
+test('a standalone database retains direct pickup while volunteer assignment writes require transactions', async () => {
+  const donation = await create();
+  await claim(donation).expect(200);
+  await request(app).post('/api/deliveries').set(auth(recipient)).send({
+    donationId: donation._id, destination: { street: '1 Test Lane', city: 'Pune', state: 'MH', country: 'India' }
+  }).expect(503);
+  await request(app).post(`/api/donations/${donation._id}/pickup`).set(auth(recipient)).expect(200);
+  await request(app).post(`/api/donations/${donation._id}/complete`).set(auth(recipient)).expect(200);
+});

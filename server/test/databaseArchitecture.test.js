@@ -99,3 +99,23 @@ test('schema constraints and the read-only legacy report preserve older records'
   expect(counts).toMatchObject({ activeOrCompletedDonationsWithoutClaimant: 1, contradictoryAllergens: 1 });
   expect(await raw.findOne({ _id: result.insertedId })).toEqual(before);
 });
+
+test('replica-set rejection rolls back the hold when its incident cannot be recorded', async () => {
+  const incidents = require('../domains/incidents/service');
+  const Incident = require('../models/Incident');
+  const listing = await Donation.create(donationFixture());
+  await donations.change('claim', listing.id, recipient, null, requestId);
+  const req = {
+    body: { type: 'donation-rejection', donationId: listing.id, details: 'Synthetic incident in replica-set test.' },
+    user: recipient, id: requestId, app: { get: () => null }
+  };
+  const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+  const insert = jest.spyOn(Incident, 'updateOne').mockRejectedValueOnce(new Error('fixture write failure'));
+  await expect(incidents.submit(req, res)).rejects.toThrow('fixture write failure');
+  expect((await Donation.findById(listing.id).select('+safetyHold')).safetyHold).toBeUndefined();
+  insert.mockRestore();
+  await incidents.submit(req, res);
+  expect(res.status).toHaveBeenCalledWith(201);
+  expect(await Incident.countDocuments({ donation: listing._id })).toBe(1);
+  expect(await Notification.countDocuments({ donationId: listing._id, title: 'Donation safety update' })).toBe(2);
+});

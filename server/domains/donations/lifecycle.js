@@ -1,5 +1,5 @@
 const actions = require('../../../shared/donation-actions.json');
-const { effectiveStatus, openWindow } = require('../../utils/donationStatus');
+const { effectiveStatus, openWindow, openWindowExpression } = require('../../utils/donationStatus');
 const { HttpError } = require('../../utils/httpError');
 
 const ownershipMessages = {
@@ -29,6 +29,8 @@ function authorize(action, donation, actor) {
   const actorAllowed = action === 'claim' ? !owner : action === 'pickup' || action === 'complete'
     ? owns(donation.claimedBy?.recipient, actor) : owner;
   if (!actorAllowed) throw new HttpError(403, ownershipMessages[action]);
+  if (donation.delivery) throw new HttpError(409, 'Manage this donation from its delivery task');
+  if (donation.safetyHold) throw new HttpError(409, 'Donation is restricted by a safety incident');
   if (action === 'edit' && effectiveStatus(donation) !== actions.edit.from[0]) {
     throw new HttpError(409, 'Only available donations can be edited');
   }
@@ -43,14 +45,16 @@ function statusPredicate(action) {
 }
 
 function condition(action, donation, actor, now) {
-  const scope = { _id: donation._id, ...statusPredicate(action) };
+  const scope = { _id: donation._id, safetyHold: { $exists: false }, delivery: { $exists: false }, ...statusPredicate(action) };
+  const version = { __v: donation.__v ?? { $exists: false } };
+  const handoverWindow = { ...openWindow(now), $expr: openWindowExpression('$$NOW') };
   switch (action) {
     case 'edit':
-      return { ...scope, donor: actor._id, updatedAt: donation.updatedAt, __v: donation.__v ?? { $exists: false }, ...openWindow(now) };
+      return { ...scope, donor: actor._id, updatedAt: donation.updatedAt, ...version, ...openWindow(now) };
     case 'claim':
-      return { ...scope, donor: { $ne: actor._id }, 'claimedBy.recipient': null, ...openWindow(now) };
+      return { ...scope, ...version, donor: { $ne: actor._id }, 'claimedBy.recipient': null, ...handoverWindow };
     case 'pickup':
-      return { ...scope, 'claimedBy.recipient': actor._id, ...openWindow(now), 'pickupWindow.startTime': { $lte: now } };
+      return { ...scope, ...version, 'claimedBy.recipient': actor._id, ...handoverWindow, 'pickupWindow.startTime': { $lte: now } };
     case 'complete':
       return { ...scope, 'claimedBy.recipient': actor._id };
     default:

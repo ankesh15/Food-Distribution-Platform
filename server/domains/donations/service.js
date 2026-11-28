@@ -1,3 +1,5 @@
+const Organization = require('../../models/Organization');
+const { donorEligibility, checkHandover } = require('./safety');
 const Donation = require('../../models/Donation');
 const { HttpError } = require('../../utils/httpError');
 const { publicLocation } = require('../../utils/locationPrivacy');
@@ -16,9 +18,9 @@ function serialize(donation, participant = false) {
     return result;
   }
   const { _id, title, description, foodType, quantity, preparationDate, expiryDate, pickupWindow,
-    allergens, isUrgent, tags, images, donor, status, createdAt, location } = result;
+    allergens, safety, isUrgent, tags, images, donor, status, createdAt, location } = result;
   return { _id, title, description, foodType, quantity, preparationDate, expiryDate, pickupWindow,
-    allergens, isUrgent, tags, images, donor, status, createdAt, location: publicLocation(location) };
+    allergens, safety, isUrgent, tags, images, donor, status, createdAt, location: publicLocation(location) };
 }
 
 async function list(options) {
@@ -30,9 +32,17 @@ async function get(id, actor) {
   const donation = await repo.find(id);
   if (!donation) throw new HttpError(404, 'Donation not found');
   const participant = actor && (owns(donation.donor, actor) || owns(donation.claimedBy?.recipient, actor) || actor.role === 'admin');
+  if (donation.safetyHold && !participant) throw new HttpError(404, 'Donation not found');
+  const verified = donation.organization && await Organization.findOne({
+    _id: donation.organization, owner: donation.donor, status: 'verified'
+  }).select('name type -_id');
   await donation.populate('donor', `${repo.donorFields}${participant ? ' profile.phone' : ''}`);
   if (participant) await donation.populate('claimedBy.recipient', `${repo.donorFields} profile.phone`);
-  return serialize(donation, participant);
+  const result = serialize(donation, participant);
+  if (participant && donation.delivery) result.deliveryId = donation.delivery;
+  if (verified) result.verifiedDonor = verified.type === 'individual-donor'
+    ? { type: verified.type } : { name: verified.name, type: verified.type };
+  return result;
 }
 
 async function create(body, actor) {
@@ -41,6 +51,7 @@ async function create(body, actor) {
   await validateInput(donation);
   await resolvePoint(donation);
   await atomicWhenSupported(Donation.db, async session => {
+    await donorEligibility(donation, session, true);
     await donation.save({ session });
     await persistDonationDelivery(donation, 'listing', session);
   });
@@ -62,7 +73,13 @@ async function edit(id, body, actor) {
     if (coordinates === JSON.stringify(donation.location.coordinates.coordinates)) donation.location.coordinates.coordinates = [0, 0];
     await resolvePoint(donation);
   }
-  const updated = requireChange('edit', await repo.modify('edit', donation, actor, new Date(), editable(donation.toObject())));
+  const updated = await atomicWhenSupported(Donation.db, async session => {
+    await donorEligibility(donation, session, true);
+    const values = editable(donation.toObject());
+    if (donation.organization) values.organization = donation.organization;
+    return requireChange('edit', await repo.modify('edit', donation, actor, new Date(), values, session));
+  });
+  updated.$session(null);
   return updated.populate('donor', repo.donorFields);
 }
 
@@ -81,10 +98,18 @@ function notice(action, donation) {
 
 async function change(action, id, actor, io, requestId) {
   const donation = await mutateWithInbox(io, requestId, async session => {
-    const existing = await repo.find(id, session);
-    authorize(action, existing, actor);
-    const now = new Date();
-    const updated = requireChange(action, await repo.modify(action, existing, actor, now, transition(action, actor, now), session));
+    async function attempt() {
+      const existing = await repo.find(id, session);
+      authorize(action, existing, actor);
+      if (['claim', 'pickup'].includes(action) && existing.status === (action === 'claim' ? 'available' : 'claimed')) {
+        await checkHandover(existing, actor, session);
+      }
+      const now = new Date();
+      return repo.modify(action, existing, actor, now, transition(action, actor, now), session);
+    }
+    let updated = await attempt();
+    if (!updated && action === 'claim' && !session) updated = await attempt();
+    requireChange(action, updated);
     if (action === 'claim') await persistDonationDelivery(updated, 'claim', session);
     return { result: updated, notification: notice(action, updated) };
   });
