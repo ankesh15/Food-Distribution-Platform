@@ -20,7 +20,7 @@ const profile = async (req, res) => {
 const updateProfile = async (req, res) => {
   try {
     for (const key of ['firstName', 'lastName', 'phone', 'organization', 'address']) if (req.body[key] !== undefined) req.user.profile[key] = req.body[key];
-    for (const key of ['emailNotifications', 'smsNotifications', 'maxDistance', 'shareNearby']) if (req.body.preferences?.[key] !== undefined) req.user.preferences[key] = req.body.preferences[key];
+    for (const key of ['emailNotifications', 'smsNotifications', 'maxDistance', 'shareNearby', 'nearbyDonationAlerts']) if (req.body.preferences?.[key] !== undefined) req.user.preferences[key] = req.body.preferences[key];
     await req.user.save();
     res.json({ message: 'Profile updated successfully', user: req.user.getPublicProfile() });
   } catch (error) { sendError(res, error, 'Failed to update profile'); }

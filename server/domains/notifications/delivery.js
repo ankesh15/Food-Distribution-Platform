@@ -1,23 +1,17 @@
+const { randomUUID } = require('node:crypto');
 const Notification = require('../../models/Notification');
+const { enqueue } = require('../../jobs/queue');
+const { inboxId } = require('../../jobs/inboxDelivery');
 const { errorName, writeLog } = require('../../utils/logger');
 
-const transactionSupport = new WeakMap();
+const { atomicWhenSupported } = require('../../utils/transaction');
 
-function supportsTransactions(db) {
-  if (!transactionSupport.has(db)) {
-    transactionSupport.set(db, db.admin().command({ hello: 1 })
-      .then(result => Boolean(result.setName || result.msg === 'isdbgrid'))
-      .catch(error => {
-        transactionSupport.delete(db);
-        throw error;
-      }));
-  }
-  return transactionSupport.get(db);
-}
-
-function recordInbox({ users, title, message, donationId, requestId }, session) {
+function inboxRows({ users, title, message, donationId, requestId }, correlation = randomUUID()) {
   const ids = [...new Set(users.filter(Boolean).map(String))];
-  return Notification.insertMany(ids.map(user => ({ user, title, message, donationId, requestId })), { session });
+  return ids.map(user => ({
+    _id: inboxId(`workflow:${correlation}:${donationId || requestId || ''}:${title}:${user}`),
+    user, title, message, donationId, requestId
+  }));
 }
 
 function publish(io, records, requestId) {
@@ -29,30 +23,32 @@ function publish(io, records, requestId) {
 }
 
 async function deliver(io, notification, requestId) {
+  const rows = inboxRows(notification, requestId);
   try {
-    publish(io, await recordInbox(notification), requestId);
+    publish(io, await Notification.insertMany(rows), requestId);
   } catch (error) {
     writeLog('error', 'notification_failed', { requestId, error: errorName(error) });
+    try {
+      for (const row of rows) await enqueue({
+        key: `workflow-inbox:${row._id}`, kind: 'workflow-inbox', noticeId: row._id, noticeTitle: row.title,
+        user: row.user, donation: row.donationId, request: row.requestId
+      });
+    } catch (failure) {
+      writeLog('error', 'notification_retry_enqueue_failed', { requestId, error: errorName(failure) });
+    }
   }
 }
 
 // The mutation closure performs database work only. The driver can invoke it again on retry.
 async function mutateWithInbox(io, requestId, mutate) {
-  const connection = Notification.db;
-  if (await supportsTransactions(connection.db)) {
-    let committed;
-    await connection.transaction(async session => {
-      const { result, notification } = await mutate(session);
-      const records = await recordInbox(notification, session);
-      committed = { result, records };
-    });
-    // Mongoose 7 uses a driver that does not return the callback result.
-    committed.result.$session?.(null);
-    publish(io, committed.records, requestId);
-    return committed.result;
-  }
-  const { result, notification } = await mutate();
-  await deliver(io, notification, requestId);
+  const { result, records, notification, alreadyPersisted } = await atomicWhenSupported(Notification.db, async session => {
+    const { result, notification } = await mutate(session);
+    const records = session ? await Notification.insertMany(inboxRows(notification, requestId), { session }) : [];
+    return { result, records, notification, alreadyPersisted: Boolean(session) };
+  });
+  result.$session?.(null);
+  if (alreadyPersisted) publish(io, records, requestId);
+  else await deliver(io, notification, requestId);
   return result;
 }
 

@@ -33,6 +33,16 @@ See the [Phase 4 modernization report](04_TECHNOLOGY_MODERNIZATION.md) for tooli
 
 See the [Phase 5 architecture report](05_ARCHITECTURE.md) and [database design](05_DATABASE_DESIGN.md).
 
+## Phase 6 status
+
+| Status | Issue IDs | Outcome |
+| --- | --- | --- |
+| Durable provider and inbox processing verified locally | AUD-05, AUD-12, AUD-13 | MongoDB jobs cover nearby alerts, account email, pickup reminders, lifecycle maintenance and retries. Separate channel delivery rechecks consent and shares idempotency keys across manual and scheduled pickup reminders. |
+| Managed image retention verified locally | SEC-09 | Old, unreferenced generated files are reclaimed with attach-time exclusion. Legacy assets still need operator review. |
+| Staging and cross-process verification open | AUD-11, AUD-16, AUD-18 | Verify real provider behavior, backlog alerts, workload capacity and shared application infrastructure before broad rollout. |
+
+See the [background jobs report](06_BACKGROUND_JOBS.md).
+
 ## P0 · Before public launch
 
 | Order | Work | Issue IDs | Exit criteria and dependencies |

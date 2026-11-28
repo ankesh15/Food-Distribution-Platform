@@ -54,8 +54,12 @@ async function validateImages(images, owner, existing = []) {
     if (!current.has(url)) owned.push(url.slice(9));
   }
   owned = [...new Set(owned)];
-  if (owned.length && await UploadAsset.countDocuments({ filename: { $in: owned }, owner }) !== owned.length) {
-    throw invalid('One or more image uploads are unavailable');
+  if (owned.length) {
+    // Touch assets before attaching. A cleanup claim and a new attachment cannot both win.
+    const result = await UploadAsset.updateMany({
+      filename: { $in: owned }, owner, cleanupStartedAt: { $exists: false }
+    }, { $set: { lastUsedAt: new Date() } });
+    if (result.matchedCount !== owned.length) throw invalid('One or more image uploads are unavailable');
   }
 }
 module.exports = { upload, uploadDir, filenamePattern, saveImage, validateImages };

@@ -103,3 +103,20 @@ This report records completed phases in chronological order. See the [repository
 | Remaining issues and blockers | Production data and plans, sharded topology, hosted staging and live providers remain unverified. Durable provider retries and shared multi-instance state remain open. |
 | Manual verification steps | Follow the [staging workflow checks](05_ARCHITECTURE.md#verification-and-follow-up) and [database rollout and rollback procedure](05_DATABASE_DESIGN.md#rollout-and-rollback). |
 | Recommended next phase | Deployment readiness and durable provider delivery after authorization. |
+
+## 2026-11-28 · Phase 6 background processing and notification delivery
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | Process-local provider jobs could be lost on restart. Nearby broadcasts bypassed individual alert consent, reminder repeats could send duplicates, and failed sends, orphaned uploads and overdue pickups lacked durable recovery. |
+| Changes implemented | Added a MongoDB-backed worker with leased jobs, bounded retries and queue health. Added notifications for approaching expiry, pickup, overdue pickup and opted-in nearby recipients, durable account emails, inbox retry, and retention and image cleanup. |
+| Files created, modified or removed | Added the [background jobs report](06_BACKGROUND_JOBS.md), job handlers, queue model, transaction helper, and worker tests. Retired the in-memory scheduler. Updated workflow domains, upload and notification models, provider integration, profile settings, OpenAPI, Docker, environment example, deployment guide and backlog. |
+| Reasons for important changes | MongoDB keeps domain and queue writes in one transaction on supported deployments. Jobs recheck current state and consent, and claim and pickup always check the actual deadline. |
+| Security implications | Nearby alerts default off. Private inbox pushes use authenticated user rooms. Account queue input is encrypted and only token hashes are stored on the user. Logs and queue health omit contact details, credentials and payloads. |
+| Database migration requirements | Initialize the new queue collection and indexes through normal startup. Existing records require no rewrite. Standalone donation delivery intents reconcile after enqueue failure. |
+| Environment configuration changes | Optional `BACKGROUND_WORKER_ENABLED` defaults to true. Account job recovery uses the existing stable refresh secret. No new infrastructure service is required. |
+| Commands executed | Full backend and frontend suites, server syntax, lint, type and formatting checks, production build, Docker build and offline inspection, OpenAPI schema and route checks, and diff whitespace checks. [Verification details](06_BACKGROUND_JOBS.md#verification) |
+| Actual test results | 109 backend tests and 32 frontend tests passed. Production build, local Docker checks and all 55 OpenAPI operation checks passed. Providers were mocked. |
+| Remaining issues and blockers | Verify real providers, hosted staging and workload capacity. A provider can accept a duplicate after an ambiguous timeout or lost acknowledgement. Shared Socket.IO, rate limits and storage remain prerequisites for multi-instance deployment. |
+| Manual verification steps | Test queued work across a staging restart, verify the expiry predicates with the worker paused, exercise nearby consent and provider failures, review queue health alerts and verify the backed-up upload volume. [Deployment operations](06_BACKGROUND_JOBS.md#deployment-and-operations) |
+| Recommended next phase | Staging deployment and operational verification after authorization. |

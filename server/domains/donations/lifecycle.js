@@ -60,7 +60,10 @@ function condition(action, donation, actor, now) {
 
 function transition(action, actor, now) {
   const changes = { status: actions[action].to };
-  if (action === 'claim') changes.claimedBy = { recipient: actor._id, claimedAt: now };
+  if (action === 'claim') {
+    changes.claimedBy = { recipient: actor._id, claimedAt: now };
+    changes['pendingDelivery.claim'] = true;
+  }
   if (action === 'pickup') changes['claimedBy.pickupTime'] = now;
   if (action === 'complete') changes['claimedBy.completedAt'] = now;
   return changes;

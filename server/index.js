@@ -9,7 +9,8 @@ const http = require('http');
 const socketIo = require('socket.io');
 const { requestLog, writeLog, errorName } = require('./utils/logger');
 const { errorHandler } = require('./utils/httpError');
-const { drain } = require('./services/backgroundJobs');
+const { createWorker } = require('./jobs/worker');
+const { createHandlers } = require('./jobs/handlers');
 const { origins: allowedOrigins } = require('./config/httpSecurity');
 const { socketOptions, secureSockets } = require('./services/socketSecurity');
 const { hasAdminKeys } = require('./services/adminMfa');
@@ -27,6 +28,12 @@ if (process.env.TRUST_PROXY_HOPS) {
 const io = socketIo(server, socketOptions(allowedOrigins));
 secureSockets(io);
 app.set('io', io);
+const workerEnabled = process.env.BACKGROUND_WORKER_ENABLED ?? 'true';
+if (!['true', 'false'].includes(workerEnabled)) throw new Error('BACKGROUND_WORKER_ENABLED must be true or false');
+const jobHandlers = createHandlers(io);
+const worker = createWorker(jobHandlers, { enabled: workerEnabled === 'true' });
+app.set('jobHandlers', jobHandlers);
+app.set('backgroundWorker', worker);
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: {
   directives: {
@@ -112,6 +119,7 @@ async function boot() {
       resolve();
     });
   });
+  if (!stopping) worker.start();
   writeLog('info', 'server_started');
 }
 
@@ -123,6 +131,7 @@ function shutdown() {
   stopping = true;
   return shutdownTask ??= (async () => {
     await starting?.catch(() => {});
+    const drained = worker.stop();
     try {
       await new Promise((resolve, reject) => {
         io.close(error => {
@@ -131,7 +140,7 @@ function shutdown() {
         }).catch(reject);
       });
     } finally {
-      await drain();
+      await drained;
       await mongoose.disconnect();
     }
   })();

@@ -69,7 +69,8 @@ const userSchema = new mongoose.Schema({
       type: Number,
       default: 50 // miles
     },
-    shareNearby: { type: Boolean, default: false }
+    shareNearby: { type: Boolean, default: false },
+    nearbyDonationAlerts: { type: Boolean, default: false }
   },
   isVerified: {
     type: Boolean,
@@ -89,6 +90,9 @@ const userSchema = new mongoose.Schema({
   },
   verification: { type: new mongoose.Schema({ hash: String, expiresAt: Date, issuedAt: Date }, { _id: false }), select: false },
   recovery: { type: new mongoose.Schema({ hash: String, expiresAt: Date, issuedAt: Date }, { _id: false }), select: false },
+  lastLinkRequest: {
+    type: new mongoose.Schema({ verify: Date, reset: Date }, { _id: false }), select: false
+  },
   adminTotpStep: { type: Number, select: false }
 }, {
   timestamps: true,
@@ -123,7 +127,7 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
 
 // Method to get public profile (without sensitive data)
 const redactCredentials = (doc, value) => {
-  for (const key of ['password', 'refreshToken', 'tokenVersion', 'verification', 'recovery', 'adminTotpStep', '__v']) delete value[key];
+  for (const key of ['password', 'refreshToken', 'tokenVersion', 'verification', 'recovery', 'lastLinkRequest', 'adminTotpStep', '__v']) delete value[key];
   return value;
 };
 userSchema.methods.getPublicProfile = function() { return redactCredentials(this, this.toObject()); };

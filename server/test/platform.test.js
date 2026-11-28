@@ -10,12 +10,14 @@ const runtime = require('./runtime');
 const { io: socketClient } = require('socket.io-client');
 const { geocodeAddress } = require('../utils/geocoder');
 const { sendPickupReminderSMS } = require('../services/smsService');
-const { emailConfigured, sendDonationNotification } = require('../services/emailService');
-const { drain } = require('../services/backgroundJobs');
+const { sendDonationNotification } = require('../services/emailService');
+const { processOne } = require('../jobs/queue');
+const BackgroundJob = require('../models/BackgroundJob');
+const { maintainDonations } = require('../jobs/maintenance');
 const { gzipSync } = require('node:zlib');
 jest.mock('../utils/geocoder', () => ({ ...jest.requireActual('../utils/geocoder'), geocodeAddress: jest.fn() }));
 jest.mock('../services/smsService', () => ({ ...jest.requireActual('../services/smsService'), sendPickupReminderSMS: jest.fn() }));
-jest.mock('../services/emailService', () => ({ ...jest.requireActual('../services/emailService'), emailConfigured: jest.fn(), sendDonationNotification: jest.fn() }));
+jest.mock('../services/emailService', () => ({ ...jest.requireActual('../services/emailService'), sendDonationNotification: jest.fn() }));
 let donor, otherDonor, recipient, otherRecipient, admin;
 const auth = actor => ({ Authorization: `Bearer ${actor.accessToken}` });
 const payload = overrides => ({
@@ -140,6 +142,29 @@ describe('Donation lifecycle, validation and real MongoDB contention', () => {
   ])('rejects invalid donation data %#', async overrides => {
     await request(app).post('/api/donations').set(auth(donor)).send(payload(overrides)).expect(400);
   });
+  test('standalone listing delivery intent survives an enqueue failure and is reconciled', async () => {
+    const missing = jest.spyOn(BackgroundJob, 'updateOne').mockRejectedValueOnce(new Error('synthetic queue interruption'));
+    let created;
+    try {
+      created = await create();
+      expect(created.pendingDelivery).toBeUndefined();
+      expect(await BackgroundJob.findById(`listing:${created._id}`)).toBeNull();
+      expect((await Donation.findById(created._id).select('+pendingDelivery')).pendingDelivery.listing).toBe(true);
+    } finally { missing.mockRestore(); }
+    await maintainDonations({}, () => new Date());
+    expect(await BackgroundJob.findById(`listing:${created._id}`)).toMatchObject({ kind: 'listing-fanout', state: 'pending' });
+    expect((await Donation.findById(created._id).select('+pendingDelivery')).pendingDelivery?.listing).toBeUndefined();
+  });
+  test('nearby alert consent is explicit and profile input is validated', async () => {
+    const actor = await register('nearbyconsent', 'recipient');
+    const before = await request(app).get('/api/users/profile').set(auth(actor)).expect(200);
+    expect(before.body.user.preferences.nearbyDonationAlerts).toBe(false);
+    await request(app).put('/api/users/profile').set(auth(actor))
+      .send({ preferences: { nearbyDonationAlerts: 'true' } }).expect(400);
+    const updated = await request(app).put('/api/users/profile').set(auth(actor))
+      .send({ preferences: { nearbyDonationAlerts: true } }).expect(200);
+    expect(updated.body.user.preferences).toMatchObject({ nearbyDonationAlerts: true, shareNearby: false });
+  });
   test('nonowner edits and deletes are rejected', async () => {
     const d = await create();
     await request(app).put(`/api/donations/${d._id}`).set(auth(otherDonor)).send({ title: 'Stolen' }).expect(403);
@@ -152,13 +177,21 @@ describe('Donation lifecycle, validation and real MongoDB contention', () => {
     const stored = await Donation.findById(d._id); expect(stored.status).toBe('claimed');
     const notifications = await Notification.find({ donationId: d._id }); expect(notifications).toHaveLength(2);
   });
-  test('standalone retains the committed claim when its best-effort inbox write fails', async () => {
+  test('standalone retains a claim and retries an inbox write without disclosing the listing title', async () => {
     const listing = await create();
     const inbox = jest.spyOn(Notification, 'insertMany').mockRejectedValueOnce(new Error('synthetic failure'));
     try {
       await claim(listing).expect(200);
       expect((await Donation.findById(listing._id)).status).toBe('claimed');
       expect(await Notification.countDocuments({ donationId: listing._id })).toBe(0);
+      const jobs = await BackgroundJob.find({ donation: listing._id, kind: 'workflow-inbox' }).lean();
+      expect(jobs).toHaveLength(2);
+      expect(JSON.stringify(jobs)).not.toContain(listing.title);
+      for (const job of jobs) {
+        await processOne(app.get('jobHandlers'), { key: job._id });
+        await expect(processOne(app.get('jobHandlers'), { key: job._id })).resolves.toBeNull();
+      }
+      expect(await Notification.countDocuments({ donationId: listing._id })).toBe(2);
     } finally { inbox.mockRestore(); }
   });
   test('claim racing an edit cannot revert a claim or transfer ownership', async () => {
@@ -259,26 +292,33 @@ describe('Donation lifecycle, validation and real MongoDB contention', () => {
     const fromNull = await create({ location: { ...payload().location, coordinates: { type: 'Point', coordinates: null } } });
     expect(fromNull.location.coordinates.coordinates).toEqual([0, 0]);
   });
-  test('listing emails respect known recipient radii and can send more than one batch', async () => {
-    emailConfigured.mockReturnValue(true);
+  test('nearby fan-out reaches more than one batch and respects consent and radius', async () => {
     sendDonationNotification.mockResolvedValue(true);
-    const member = (n, point, subscribed = true) => ({ email: `listing-fixture-${n}@example.com`, password: 'unused-fixture-hash', role: 'recipient', isVerified: true, profile: { firstName: 'Test', lastName: 'Fixture', location: { coordinates: point } }, preferences: { maxDistance: 10, emailNotifications: subscribed } });
+    const member = (n, coordinates, emailNotifications = true, nearbyDonationAlerts = true) => ({
+      email: `listing-fixture-${n}@example.com`, password: 'unused-fixture-hash', role: 'recipient', isVerified: true,
+      profile: { firstName: 'Test', lastName: 'Fixture', location: { coordinates } },
+      preferences: { maxDistance: 10, emailNotifications, nearbyDonationAlerts }
+    });
     try {
       await User.insertMany([
         ...Array.from({ length: 101 }, (_, n) => member(n, [73.85, 18.52])),
-        member('far', [20, 20]), member('unsubscribed', [73.85, 18.52], false), member('unknown', [0, 0])
+        member('far', [20, 20]), member('unsubscribed', [73.85, 18.52], false),
+        member('no-consent', [73.85, 18.52], true, false), member('unknown', [0, 0])
       ]);
-      await create({ title: 'Fixture listing fan-out' });
-      await drain();
-      const calls = sendDonationNotification.mock.calls.filter(([, listing]) => listing.title === 'Fixture listing fan-out');
-      expect(calls).toHaveLength(2);
-      expect(calls.every(([members]) => members.length <= 100)).toBe(true);
-      const emails = calls.flatMap(([members]) => members.map(item => item.email));
-      expect(emails).toContain('listing-fixture-100@example.com');
-      expect(emails).toContain('listing-fixture-unknown@example.com');
-      expect(emails).not.toContain('listing-fixture-far@example.com');
-      expect(emails).not.toContain('listing-fixture-unsubscribed@example.com');
-    } finally { emailConfigured.mockReset(); sendDonationNotification.mockReset(); }
+      const donation = await create({ title: 'Fixture listing fan-out' });
+      const handlers = app.get('jobHandlers');
+      for (let i = 0; i < 2; i += 1) await processOne(handlers, { key: `listing:${donation._id}` });
+      const emails = await BackgroundJob.find({ donation: donation._id, kind: 'nearby-email' }).lean();
+      expect(emails).toHaveLength(101);
+      for (const email of emails) await processOne(handlers, { key: email._id });
+      const addresses = sendDonationNotification.mock.calls.flatMap(([members]) => members.map(item => item.email));
+      expect(addresses).toHaveLength(101);
+      expect(addresses).toContain('listing-fixture-100@example.com');
+      for (const excluded of ['unknown', 'far', 'unsubscribed', 'no-consent']) {
+        expect(addresses).not.toContain(`listing-fixture-${excluded}@example.com`);
+      }
+      expect(await BackgroundJob.countDocuments({ donation: donation._id, kind: 'inbox', event: 'nearby' })).toBe(102);
+    } finally { sendDonationNotification.mockReset(); }
   });
   test('public details redact claimant and phone while participants receive contact details', async () => {
     const d = await create({}, otherDonor); await claim(d).expect(200);
@@ -406,6 +446,12 @@ describe('Operational listing management', () => {
     expect(results.map(response => response.status).sort()).toEqual([200, 404]);
     expect(await Notification.countDocuments({ user: recipient.user._id, title: 'Listing removed', message: /Fixture moderation match/ })).toBe(1);
   });
+  test('queue health is administrator-only and exposes only aggregate job statistics', async () => {
+    await request(app).get('/api/admin/jobs/health').set(auth(donor)).expect(403);
+    const { body } = await request(app).get('/api/admin/jobs/health').set(auth(admin)).expect(200);
+    expect(body).toMatchObject({ worker: { running: false }, queue: { pending: expect.any(Number), failed: expect.any(Number) } });
+    expect(JSON.stringify(body)).not.toMatch(/sealedEmail|leaseToken|@/);
+  });
   test('an SMS-only pickup reminder contributes to the real accepted count', async () => {
     const actor = await register('smsreminder', 'recipient');
     await request(app).put('/api/users/profile').set(auth(actor)).send({ preferences: { emailNotifications: false, smsNotifications: true } }).expect(200);
@@ -415,6 +461,9 @@ describe('Operational listing management', () => {
     const response = await request(app).post('/api/admin/reminders/pickup').set(auth(admin)).expect(200);
     expect(response.body.count).toBe(1);
     expect(response.body.channels.sms).toEqual({ accepted: 1, notAccepted: 0 });
+    const duplicate = await request(app).post('/api/admin/reminders/pickup').set(auth(admin)).expect(200);
+    expect(duplicate.body.channels.sms).toEqual({ accepted: 0, notAccepted: 0 });
+    expect(sendPickupReminderSMS).toHaveBeenCalledTimes(1);
   });
 });
 

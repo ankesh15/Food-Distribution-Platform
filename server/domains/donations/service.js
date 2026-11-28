@@ -1,11 +1,8 @@
 const Donation = require('../../models/Donation');
-const User = require('../../models/User');
 const { HttpError } = require('../../utils/httpError');
-const { calculateDistance } = require('../../utils/geocoder');
 const { publicLocation } = require('../../utils/locationPrivacy');
-const { emailConfigured, sendDonationNotification, sendClaimNotification } = require('../../services/emailService');
-const { sendClaimNotificationSMS } = require('../../services/smsService');
-const { schedule } = require('../../services/backgroundJobs');
+const { atomicWhenSupported } = require('../../utils/transaction');
+const { persistDonationDelivery } = require('../../jobs/donationDelivery');
 const { mutateWithInbox, emitLifecycle } = require('../notifications/delivery');
 const repo = require('./repository');
 const { owns, authorize, transition, requireChange } = require('./lifecycle');
@@ -38,34 +35,16 @@ async function get(id, actor) {
   return serialize(donation, participant);
 }
 
-async function sendListingEmails(donation) {
-  if (!emailConfigured()) return;
-  const [longitude, latitude] = donation.location.coordinates.coordinates || [];
-  const recipients = User.find({ role: 'recipient', isActive: true, 'preferences.emailNotifications': true })
-    .select('email profile.location preferences.maxDistance').lean().cursor({ batchSize: 100 });
-  let batch = [];
-  for await (const recipient of recipients) {
-    const [lng, lat] = recipient.profile?.location?.coordinates || [];
-    const distanceKnown = [longitude, latitude, lng, lat].every(Number.isFinite) &&
-      (longitude !== 0 || latitude !== 0) && (lng !== 0 || lat !== 0);
-    if (distanceKnown && calculateDistance(latitude, longitude, lat, lng) > (recipient.preferences?.maxDistance || 50)) continue;
-    batch.push(recipient);
-    if (batch.length === 100) {
-      await sendDonationNotification(batch, donation);
-      batch = [];
-    }
-  }
-  if (batch.length) await sendDonationNotification(batch, donation);
-}
-
-async function create(body, actor, io) {
+async function create(body, actor) {
   validateCollections(body);
-  const donation = new Donation({ ...editable(body), donor: actor._id });
+  const donation = new Donation({ ...editable(body), donor: actor._id, pendingDelivery: { listing: true } });
   await validateInput(donation);
   await resolvePoint(donation);
-  await donation.save();
-  schedule(() => sendListingEmails(donation));
-  io?.to('role-recipient').emit('donation-created', { donationId: donation._id, title: donation.title });
+  await atomicWhenSupported(Donation.db, async session => {
+    await donation.save({ session });
+    await persistDonationDelivery(donation, 'listing', session);
+  });
+  donation.$session(null);
   return donation.populate('donor', repo.donorFields);
 }
 
@@ -106,16 +85,9 @@ async function change(action, id, actor, io, requestId) {
     authorize(action, existing, actor);
     const now = new Date();
     const updated = requireChange(action, await repo.modify(action, existing, actor, now, transition(action, actor, now), session));
+    if (action === 'claim') await persistDonationDelivery(updated, 'claim', session);
     return { result: updated, notification: notice(action, updated) };
   });
-  if (action === 'claim') {
-    schedule(async () => {
-      const donor = await User.findById(donation.donor);
-      if (!donor?.isActive) return;
-      if (donor.preferences?.emailNotifications) await sendClaimNotification(donor, donation, actor);
-      if (donor.profile?.phone && donor.preferences?.smsNotifications) await sendClaimNotificationSMS(donor, donation, actor);
-    });
-  }
   emitLifecycle(io, `donation-${donation.status}`, donation, requestId);
   return action === 'cancel' ? donation : donation.populate('donor', repo.donorFields);
 }

@@ -1,11 +1,11 @@
 const User = require('../../models/User');
 const Donation = require('../../models/Donation');
-const { sendPickupReminder } = require('../../services/emailService');
-const { sendPickupReminderSMS } = require('../../services/smsService');
 const { mutateWithInbox, emitLifecycle } = require('../notifications/delivery');
 const audit = require('../../services/securityAudit');
 const { disconnectUser } = require('../../services/sessions');
 const { openWindow } = require('../../utils/donationStatus');
+const { pickupJobs } = require('../../jobs/donationDelivery');
+const { enqueue, processOne, health } = require('../../jobs/queue');
 
 const { applyStatus } = require('../../utils/donationStatus');
 const { escapeRegex } = require('../../utils/query');
@@ -222,31 +222,35 @@ const pickupReminders = async (req, res) => {
     const today = new Date();
     const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
 
-    const donationsNeedingReminders = await Donation.find({
-      status: 'claimed',
-      ...openWindow(today),
-      'pickupWindow.startTime': {
-        $gte: today,
-        $lte: tomorrow
-      }
-    }).populate('claimedBy.recipient', 'email profile.firstName profile.phone preferences.emailNotifications preferences.smsNotifications isActive');
-
+    const candidates = Donation.find({
+      status: 'claimed', ...openWindow(today), 'pickupWindow.startTime': { $gte: today, $lte: tomorrow }
+    }).select('claimedBy.recipient expiryDate pickupWindow').lean().cursor({ batchSize: 100 });
     let dispatched = 0;
+    let queued = 0;
+    let inline = 0;
+    const inlineUntil = Date.now() + 3000;
     const channels = { email: { accepted: 0, notAccepted: 0 }, sms: { accepted: 0, notAccepted: 0 } };
-    for (const donation of donationsNeedingReminders) {
-      const recipient = donation.claimedBy?.recipient;
-      if (!recipient?.isActive) continue;
-      let emailAccepted = false;
-      let smsAccepted = false;
-      if (recipient.preferences?.emailNotifications !== false) {
-        emailAccepted = Boolean(await sendPickupReminder(donation, recipient));
-        channels.email[emailAccepted ? 'accepted' : 'notAccepted']++;
+    for await (const donation of candidates) {
+      let accepted = false;
+      for (const job of pickupJobs(donation, false)) {
+        const inserted = await enqueue(job);
+        if (inline >= 20 || Date.now() >= inlineUntil) {
+          if (inserted) queued += 1;
+          continue;
+        }
+        inline += 1;
+        const result = await processOne(req.app.get('jobHandlers'), { key: job.key });
+        if (!result || result.outcome === 'skipped') continue;
+        const channel = job.kind.endsWith('-sms') ? 'sms' : 'email';
+        if (result.outcome === 'completed') {
+          channels[channel].accepted += 1;
+          accepted = true;
+        } else {
+          channels[channel].notAccepted += 1;
+          if (result.outcome === 'pending') queued += 1;
+        }
       }
-      if (recipient.preferences?.smsNotifications && recipient.profile?.phone) {
-        smsAccepted = Boolean(await sendPickupReminderSMS(recipient, donation));
-        channels.sms[smsAccepted ? 'accepted' : 'notAccepted']++;
-      }
-      if (emailAccepted || smsAccepted) dispatched++;
+      if (accepted) dispatched += 1;
     }
 
     audit(req, 'pickup_reminders', 'completed');
@@ -254,6 +258,7 @@ const pickupReminders = async (req, res) => {
     res.json({
       message: `Providers accepted pickup reminders for ${dispatched} donations`,
       count: dispatched,
+      queued,
       channels
     });
 
@@ -262,4 +267,8 @@ const pickupReminders = async (req, res) => {
   }
 };
 
-module.exports = { stats, users, user, updateUserStatus, donations, donation, removeDonation, inactiveReminders, pickupReminders };
+async function jobHealth(req, res) {
+  res.json({ worker: req.app.get('backgroundWorker').snapshot(), queue: await health() });
+}
+
+module.exports = { jobHealth, stats, users, user, updateUserStatus, donations, donation, removeDonation, inactiveReminders, pickupReminders };

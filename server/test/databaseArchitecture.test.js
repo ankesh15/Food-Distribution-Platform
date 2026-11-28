@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 const Donation = require('../models/Donation');
+const BackgroundJob = require('../models/BackgroundJob');
 const FoodRequest = require('../models/FoodRequest');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
@@ -51,15 +52,26 @@ test('an inbox write failure rolls back a donation reservation on a replica set'
   await expect(donations.change('claim', listing.id, recipient, io, requestId)).rejects.toThrow('fixture write failure');
   expect((await Donation.findById(listing.id)).status).toBe('available');
   expect(await Notification.countDocuments({ donationId: listing.id })).toBe(0);
+  expect(await BackgroundJob.countDocuments({ donation: listing.id })).toBe(0);
   expect(emit).not.toHaveBeenCalled();
 
   inbox.mockRestore();
   await expect(donations.change('claim', listing.id, recipient, io, requestId)).resolves.toMatchObject({ status: 'claimed' });
   expect(await Notification.countDocuments({ donationId: listing.id })).toBe(2);
   expect(emit.mock.calls.filter(call => call[0] === 'notification')).toHaveLength(2);
-  await require('../services/backgroundJobs').drain();
+  expect(await BackgroundJob.countDocuments({ donation: listing.id })).toBe(2);
 });
 
+test('an outbox write failure aborts both a replica-set claim and its inbox', async () => {
+  const listing = await Donation.create(donationFixture());
+  const queue = jest.spyOn(BackgroundJob, 'updateOne').mockRejectedValueOnce(new Error('fixture enqueue failure'));
+  try {
+    await expect(donations.change('claim', listing.id, recipient, null, requestId)).rejects.toThrow('fixture enqueue failure');
+    expect((await Donation.findById(listing.id)).status).toBe('available');
+    expect(await Notification.countDocuments({ donationId: listing.id })).toBe(0);
+    expect(await BackgroundJob.countDocuments({ donation: listing.id })).toBe(0);
+  } finally { queue.mockRestore(); }
+});
 test('a request participant change commits with its inbox records and never duplicates a lost race', async () => {
   const record = await FoodRequest.create({ title: 'Rice', quantity: '2 boxes', location: 'Fixture', recipient: recipient._id });
   const failedWrite = jest.spyOn(Notification, 'insertMany').mockRejectedValueOnce(new Error('fixture write failure'));

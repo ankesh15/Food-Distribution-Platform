@@ -5,6 +5,8 @@ const Session = require('../../models/Session');
 const { readRefreshCookie } = require('../../config/httpSecurity');
 const sessions = require('../../services/sessions');
 const accountTokens = require('../../services/accountTokens');
+const { queueAccountLink } = require('../../jobs/accountDelivery');
+const { atomicWhenSupported } = require('../../utils/transaction');
 const { verifyTotp } = require('../../services/adminMfa');
 const audit = require('../../services/securityAudit');
 
@@ -16,11 +18,15 @@ const register = async (req, res) => {
   const { email, password, role, firstName, lastName, phone, organization, address } = req.body;
   try {
     // Hash even for duplicate addresses. The unique index arbitrates concurrent submissions.
-    await User.create({ email, password, role, profile: { firstName, lastName, phone, organization, address } });
+    await atomicWhenSupported(User.db, async session => {
+      const user = new User({ email, password, role, profile: { firstName, lastName, phone, organization, address } });
+      await user.save({ session });
+      await queueAccountLink(email, 'verify', session);
+    });
   } catch (error) {
-    if (error.code !== 11000) throw error;
+    if (error.code !== 11000 || !error.keyPattern?.email) throw error;
+    await queueAccountLink(email, 'verify');
   }
-  accountTokens.scheduleLink(req, email, 'verify');
   res.status(202).json({ message: verificationMessage });
 };
 
@@ -86,13 +92,13 @@ const revoke = async (req, res) => {
   res.status(204).end();
 };
 
-const resend = (req, res) => {
-  accountTokens.scheduleLink(req, req.body.email, 'verify');
+const resend = async (req, res) => {
+  await queueAccountLink(req.body.email, 'verify');
   res.status(202).json({ message: verificationMessage });
 };
 
-const forgot = (req, res) => {
-  accountTokens.scheduleLink(req, req.body.email, 'reset');
+const forgot = async (req, res) => {
+  await queueAccountLink(req.body.email, 'reset');
   res.status(202).json({ message: recoveryMessage });
 };
 

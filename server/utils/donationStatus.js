@@ -41,4 +41,4 @@ function applyStatus(query, status, now = new Date()) {
   } else if (status) query.status = status;
 }
 
-module.exports = { statuses, openWindow, openWindowExpression, effectiveStatus, statusExpression, applyStatus };
+module.exports = { statuses, openWindow, closedWindow, openWindowExpression, effectiveStatus, statusExpression, applyStatus };

@@ -105,6 +105,10 @@ const donationSchema = new mongoose.Schema({
     required: true,
     default: 'available'
   },
+  expiredAt: Date,
+  pendingDelivery: {
+    type: new mongoose.Schema({ listing: Boolean, claim: Boolean }, { _id: false }), select: false
+  },
   claimedBy: {
     recipient: {
       type: mongoose.Schema.Types.ObjectId,
@@ -202,6 +206,7 @@ donationSchema.pre('save', function(next) {
 // Ensure virtual fields are serialized
 donationSchema.set('toJSON', { virtuals: true, transform(doc, value) {
   value.status = effectiveStatus(value);
+  delete value.pendingDelivery;
   return value;
 } });
 

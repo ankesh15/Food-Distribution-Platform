@@ -19,7 +19,7 @@ async function detail(req, res) {
 }
 async function create(req, res) {
   try {
-    const donation = await service.create(req.body, req.user, req.app.get('io'));
+    const donation = await service.create(req.body, req.user);
     res.status(201).json({ message: 'Donation created successfully', donation });
   } catch (error) { sendError(res, error, 'Failed to create donation'); }
 }

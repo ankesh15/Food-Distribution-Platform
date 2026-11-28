@@ -703,6 +703,9 @@ paths:
                       type: boolean
                     shareNearby:
                       type: boolean
+                    nearbyDonationAlerts:
+                      type: boolean
+                      description: Explicit opt-in for nearby food alerts using the saved area.
                     maxDistance:
                       type: number
                       minimum: 1
@@ -2199,7 +2202,7 @@ paths:
       tags:
       - Admin
       summary: Send reminders for eligible upcoming pickups
-      description: Counts reflect provider acceptance. They do not represent guaranteed delivery.
+      description: Accepted counts reflect provider responses during this request. Remaining jobs run in the worker.
       security:
       - bearerAuth: []
       x-roles:
@@ -2220,6 +2223,10 @@ paths:
                   count:
                     type: integer
                     minimum: 0
+                  queued:
+                    type: integer
+                    minimum: 0
+                    description: Jobs newly queued or scheduled for retry by this request.
                   channels:
                     type: object
                     properties:
@@ -2255,6 +2262,64 @@ paths:
           $ref: '#/components/responses/Error429'
         '500':
           $ref: '#/components/responses/Error500'
+  /api/admin/jobs/health:
+    get:
+      operationId: getBackgroundJobHealth
+      tags:
+      - Admin
+      summary: Get aggregate background worker and queue health
+      security:
+      - bearerAuth: []
+      x-roles:
+      - admin
+      responses:
+        '200':
+          description: Polling status and counts without per-job contents.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - worker
+                - queue
+                properties:
+                  worker:
+                    type: object
+                    properties:
+                      enabled:
+                        type: boolean
+                      running:
+                        type: boolean
+                      lastPollAt:
+                        type: [string, 'null']
+                        format: date-time
+                  queue:
+                    type: object
+                    properties:
+                      pending:
+                        type: integer
+                      running:
+                        type: integer
+                      failed:
+                        type: integer
+                      overdue:
+                        type: integer
+                      expiredLeases:
+                        type: integer
+                      oldestReadyAgeSeconds:
+                        type: [integer, 'null']
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2425,6 +2490,9 @@ components:
               type: boolean
             shareNearby:
               type: boolean
+            nearbyDonationAlerts:
+              type: boolean
+              description: Explicit opt-in for nearby food alerts using the saved area.
             maxDistance:
               type: number
               minimum: 1

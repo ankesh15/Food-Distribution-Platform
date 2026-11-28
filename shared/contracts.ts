@@ -21,6 +21,7 @@ export interface Account {
     smsNotifications: boolean;
     maxDistance: number;
     shareNearby: boolean;
+    nearbyDonationAlerts?: boolean;
   };
 }
 

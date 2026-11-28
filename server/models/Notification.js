@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { retentionMs } = require('./notificationRetention');
 const schema = new mongoose.Schema({
   user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
   title: { type: String, required: true, maxlength: 120 },
@@ -10,5 +11,5 @@ const schema = new mongoose.Schema({
 }, { timestamps: true });
 schema.index({ user: 1, createdAt: -1 });
 schema.index({ user: 1, createdAt: -1, _id: -1 });
-schema.index({ createdAt: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 });
+schema.index({ createdAt: 1 }, { expireAfterSeconds: retentionMs / 1000 });
 module.exports = mongoose.model('Notification', schema);

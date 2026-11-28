@@ -20,6 +20,7 @@ router.put('/profile', authenticateToken, (req, res, next) => {
   body('preferences.emailNotifications').optional().isBoolean({ strict: true }),
   body('preferences.smsNotifications').optional().isBoolean({ strict: true }),
   body('preferences.shareNearby').optional().isBoolean({ strict: true }),
+  body('preferences.nearbyDonationAlerts').optional().isBoolean({ strict: true }),
   body('preferences.maxDistance').optional().isFloat({ min: 1, max: 100 }), validate
 ], controller.updateProfile);
 router.put('/password', [

@@ -9,7 +9,7 @@ const getClient = () => {
   }
   if (!client) {
     const twilio = require('twilio');
-    client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+    client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN, { timeout: 10_000, autoRetry: false });
   }
   return client;
 };
@@ -45,22 +45,18 @@ const sendDonationNotificationSMS = async (recipient, donation) => {
 };
 
 // Send claim notification SMS
-const sendClaimNotificationSMS = async (donor, donation, recipient) => {
+const sendClaimNotificationSMS = async donor => {
   try {
-    const message = `Your donation "${donation.title}" has been claimed by ${recipient.profile.firstName} ${recipient.profile.lastName}. Please prepare for pickup during the scheduled window.`;
-
-    await sendSMS(donor.profile.phone, message);
+    return await sendSMS(donor.profile.phone, 'A FoodShare donation was claimed. Sign in to coordinate pickup.');
   } catch (error) {
     writeLog('error', 'claim_sms_failed', { error: errorName(error) });
   }
 };
 
 // Send pickup reminder SMS
-const sendPickupReminderSMS = async (recipient, donation) => {
+const sendPickupReminderSMS = async recipient => {
   try {
-    const message = `Reminder: Your food donation pickup is scheduled for today. Donation: ${donation.title}. Pickup window: ${new Date(donation.pickupWindow.startTime).toLocaleString()} - ${new Date(donation.pickupWindow.endTime).toLocaleString()}.`;
-
-    return await sendSMS(recipient.profile.phone, message);
+    return await sendSMS(recipient.profile.phone, 'Your FoodShare pickup is coming up. Sign in for collection details.');
   } catch (error) {
     writeLog('error', 'pickup_reminder_sms_failed', { error: errorName(error) });
   }

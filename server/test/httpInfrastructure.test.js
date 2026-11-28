@@ -1,7 +1,6 @@
 const express = require('express');
 const request = require('supertest');
 const app = require('../index');
-const { schedule } = require('../services/backgroundJobs');
 const { requestLog } = require('../utils/logger');
 const { errorHandler } = require('../utils/httpError');
 
@@ -35,21 +34,13 @@ test('internal errors share an ID with their log and never log error messages or
   }
 });
 
-test('shutdown can be called twice and drains existing provider work', async () => {
+test('shutdown can be called twice and closes the HTTP listener', async () => {
   await new Promise((resolve, reject) => {
     app.server.once('error', reject);
     app.server.listen(0, '127.0.0.1', resolve);
   });
-  let finishJob;
-  schedule(() => new Promise(resolve => { finishJob = resolve; }));
-  await Promise.resolve();
   const first = app.shutdown();
   expect(app.shutdown()).toBe(first);
-  try {
-    await new Promise(resolve => setImmediate(resolve));
-    expect(app.server.listening).toBe(false);
-  } finally {
-    finishJob();
-    await first;
-  }
+  await first;
+  expect(app.server.listening).toBe(false);
 });

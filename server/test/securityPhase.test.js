@@ -7,7 +7,7 @@ const User = require('../models/User');
 const Session = require('../models/Session');
 const { tokenHash, accessSecret } = require('../config/security');
 const { sendAccountLink } = require('../services/emailService');
-const { drain } = require('../services/backgroundJobs');
+const { processOne } = require('../jobs/queue');
 const { origin, headers, cookie, authPost, adminCode } = require('./authFixtures');
 
 jest.mock('../services/emailService', () => ({ ...jest.requireActual('../services/emailService'), sendAccountLink: jest.fn().mockResolvedValue(true) }));
@@ -20,6 +20,12 @@ const createVerified = (email, role) => User.create({ ...data(email, role), isVe
 function tokenFromMail(email, purpose) {
   const entry = sendAccountLink.mock.calls.find(([address, kind]) => address === email && kind === purpose);
   return new URLSearchParams(new URL(entry[2]).hash.slice(1)).get('token');
+}
+async function drain() {
+  for (let attempts = 0; attempts < 100; attempts += 1) {
+    if (!await processOne(app.get('jobHandlers'))) return;
+  }
+  throw new Error('Fixture queue did not drain');
 }
 beforeAll(runtime.open);
 afterAll(async () => { await app.shutdown(); await runtime.close(); });

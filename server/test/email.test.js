@@ -10,9 +10,15 @@ test('email templates escape user HTML and require secure port 465 transport', a
   expect(mockSendMail.mock.calls[0][0].html).toContain('&lt;script&gt;name&lt;/script&gt;');
   expect(mockCreateTransport).toHaveBeenCalledWith(expect.objectContaining({ secure: true, port: 465, disableFileAccess: true, disableUrlAccess: true }));
 });
-test('donation emails accept the recipient array and hide addresses with BCC', async () => {
-  expect(await sendDonationNotification([{ email: 'person@example.com' }], donation)).toBe(true);
-  const mail = mockSendMail.mock.calls[0][0]; expect(mail.bcc).toEqual(['person@example.com']); expect(mail.html).not.toContain('<img src=x'); expect(mail.html).toContain('&lt;img');
+test('nearby emails use BCC, escape the public area and omit private listing text', async () => {
+  const fixture = { ...donation, location: { address: { ...donation.location.address, city: '<b>City</b>' } } };
+  expect(await sendDonationNotification([{ email: 'person@example.com' }], fixture, 'stable-job-id')).toBe(true);
+  const mail = mockSendMail.mock.calls[0][0];
+  expect(mail.bcc).toEqual(['person@example.com']);
+  expect(mail.html).toContain('&lt;b&gt;City&lt;/b&gt;');
+  expect(mail.html).not.toMatch(/src=x|&lt;img|<script>|street|person@example.com/);
+  await sendDonationNotification([{ email: 'person@example.com' }], fixture, 'stable-job-id');
+  expect(mockSendMail.mock.calls[1][0].messageId).toBe(mail.messageId);
 });
 test('missing email configuration does not report a successful reminder', async () => {
   delete process.env.EMAIL_HOST;

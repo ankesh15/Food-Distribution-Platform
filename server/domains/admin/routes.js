@@ -7,6 +7,7 @@ router.use(authenticateToken, requireAdmin);
 router.param('id', validId);
 
 router.get('/stats', controller.stats);
+router.get('/jobs/health', controller.jobHealth);
 router.get('/users', listValidation, controller.users);
 router.get('/users/:id', controller.user);
 router.patch('/users/:id/status', controller.updateUserStatus);

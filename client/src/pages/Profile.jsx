@@ -63,6 +63,7 @@ const Profile = () => {
       smsNotifications: false,
       maxDistance: 50,
       shareNearby: false,
+      nearbyDonationAlerts: false,
     },
   });
 
@@ -81,6 +82,7 @@ const Profile = () => {
           smsNotifications: user.preferences?.smsNotifications ?? false,
           maxDistance: user.preferences?.maxDistance || 50,
           shareNearby: user.preferences?.shareNearby ?? false,
+          nearbyDonationAlerts: user.preferences?.nearbyDonationAlerts ?? false,
         },
       });
     }
@@ -149,6 +151,7 @@ const Profile = () => {
           smsNotifications: user.preferences?.smsNotifications ?? false,
           maxDistance: user.preferences?.maxDistance || 50,
           shareNearby: user.preferences?.shareNearby ?? false,
+          nearbyDonationAlerts: user.preferences?.nearbyDonationAlerts ?? false,
         },
       });
     }
@@ -423,6 +426,10 @@ const Profile = () => {
                   }
                 />
 
+                {user.role === 'recipient' && <FormControlLabel
+                  label="Nearby food alerts using your saved area"
+                  control={<Switch checked={Boolean(formData.preferences.nearbyDonationAlerts)} disabled={!isEditing}
+                    onChange={event => handleInputChange('preferences', 'nearbyDonationAlerts', event.target.checked)} />} />}
                 <FormControlLabel
                   control={
                     <Switch
