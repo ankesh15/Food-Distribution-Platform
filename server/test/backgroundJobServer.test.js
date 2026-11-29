@@ -7,6 +7,7 @@ const BackgroundJob = require('../models/BackgroundJob');
 
 jest.mock('../services/emailService', () => ({
   ...jest.requireActual('../services/emailService'),
+  emailConfigured: () => true,
   sendAccountLink: jest.fn().mockResolvedValue(true)
 }));
 
@@ -28,7 +29,8 @@ test('the running app delivers a queued verification email automatically', async
   const password = 'Worker-fixture-password';
   await request(app.server).get('/api/health').expect(200);
   await authPost(app.server, 'register')
-    .send({ email, password, firstName: 'Live', lastName: 'Worker', role: 'donor' }).expect(202);
+    .send({ email, password, firstName: 'Live', lastName: 'Worker', role: 'donor' }).expect(201);
+  await authPost(app.server, 'resend-verification').send({ email }).expect(202);
   const until = Date.now() + 8000;
   let completed;
   while (!completed && Date.now() < until) {

@@ -47,7 +47,7 @@ async function sendQueuedAccountLink(job, clock) {
   const token = hmac('foodshare-account-delivery-link-v1', job._id).digest('base64url');
   const hash = tokenHash(token);
   const watermark = `lastLinkRequest.${job.purpose}`;
-  const scope = { email, isVerified, isActive: true, role: { $in: ['donor', 'recipient'] } };
+  const scope = { email, isVerified, isActive: true, role: { $in: ['donor', 'recipient', 'volunteer'] } };
   let user = await User.findOne({ ...scope, [`${field}.hash`]: hash, [`${field}.expiresAt`]: { $gt: now } }).select('email');
   if (!user) {
     user = await User.findOneAndUpdate({

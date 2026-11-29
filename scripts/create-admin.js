@@ -1,9 +1,10 @@
 // Explicit operator-only bootstrap. Existing accounts are never promoted or overwritten.
-require('dotenv').config();
+if (!['test', 'production'].includes(process.env.NODE_ENV)) require('dotenv').config();
+require('../server/config/runtime').loadSecrets();
 const mongoose = require('mongoose');
 const readline = require('readline/promises');
 const User = require('../server/models/User');
-const { hasAdminKey } = require('../server/services/adminMfa');
+const { hasAdminKey, hasAdminKeys } = require('../server/services/adminMfa');
 function passwordPrompt() {
   if (!process.stdin.isTTY) throw new Error('Run this command in an interactive terminal');
   process.stdout.write('New admin password (8–72 bytes, hidden): ');
@@ -31,6 +32,11 @@ function passwordPrompt() {
 }
 (async () => {
   if (!process.env.MONGODB_URI) throw new Error('Set MONGODB_URI before creating an administrator');
+  if (process.argv.includes('--check-config')) {
+    if (!/^mongodb(\+srv)?:\/\//.test(process.env.MONGODB_URI) || !hasAdminKeys()) throw new Error('Database URI and enrolled MFA keys are required');
+    console.log('Administrator configuration files loaded; no database connection or write performed.');
+    return;
+  }
   const enrolling = process.argv.includes('--enroll-existing');
   const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
   const email = (await prompt.question('Admin email: ')).trim().toLowerCase();

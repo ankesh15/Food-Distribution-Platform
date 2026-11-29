@@ -16,6 +16,7 @@ const { MongoMemoryServer } = requireRepo('mongodb-memory-server');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function main() {
+  for (const name of requireRepo("./server/config/runtime").secretNames) delete process.env[name + "_FILE"];
   const dir = mkdtempSync(join(tmpdir(), 'foodshare-phase3-'));
   let server, app, mongo, chrome, vite;
   try {
@@ -101,6 +102,13 @@ async function main() {
       const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
       const send = (method, params) => cdp(method, params, sessionId);
       await send('Network.enable');
+      await send('Page.enable');
+      await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        window.__foodsharePerformance = { lcpMs: null, cls: 0, observedInteractions: 0, longestEventMs: null };
+        try { new PerformanceObserver(list => { for (const entry of list.getEntries()) window.__foodsharePerformance.lcpMs = entry.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch {}
+        try { new PerformanceObserver(list => { for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__foodsharePerformance.cls += entry.value; }).observe({ type: 'layout-shift', buffered: true }); } catch {}
+        try { new PerformanceObserver(list => { for (const entry of list.getEntries()) if (entry.interactionId) { window.__foodsharePerformance.observedInteractions++; window.__foodsharePerformance.longestEventMs = Math.max(window.__foodsharePerformance.longestEventMs || 0, entry.duration); } }).observe({ type: 'event', buffered: true, durationThreshold: 40 }); } catch {}
+      ` });
       await send('Network.setBlockedURLs', { urls: ['https://fonts.*', 'https://*.tile.openstreetmap.org', 'https://tile.openstreetmap.org'] });
       const evaluate = async expression => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
       async function wait(expression) {
@@ -138,7 +146,7 @@ async function main() {
     }
     await first.evaluate(`(() => {
       const field = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-      for (const [selector, value] of [['input[type=email]', 'browser@example.invalid'], ['input[type=password]', ${JSON.stringify(password)}]]) {
+      for (const [selector, value] of [['input[name=identifier]', 'browser@example.invalid'], ['input[type=password]', ${JSON.stringify(password)}]]) {
         const input = document.querySelector(selector); field.call(input, value);
         input.dispatchEvent(new Event('input', { bubbles: true }));
       }
@@ -146,7 +154,7 @@ async function main() {
     })()`);
     await first.wait('location.pathname==="/dashboard" && document.querySelector("main h1")?.textContent.includes("Browser")');
     const results = [];
-    const output = resolve('docs/v2/screenshots');
+    const output = resolve(process.env.FOODSHARE_SCREENSHOT_DIR || 'docs/v2/screenshots');
     mkdirSync(output, { recursive: true });
     async function inspect(page, route, widths) {
       await page.open(route);
@@ -161,7 +169,8 @@ async function main() {
         const clipped = await page.evaluate(`Array.from(document.querySelectorAll('button,a,input,textarea,[role=combobox]')).filter(el => !el.closest('[aria-hidden=true], .MuiTableContainer-root, .leaflet-container') && !el.classList.contains('skip-link')).filter(el => {const r=el.getBoundingClientRect();return r.width>2 && r.height>2 && getComputedStyle(el).opacity!=='0' && (r.left < -1 || r.right > innerWidth+1)}).map(el=>({tag:el.tagName,name:el.getAttribute('aria-label')||el.textContent.slice(0,60)}))`);
         if (clipped.length) console.log('CLIPPED_CONTROLS', route, width, JSON.stringify(clipped));
         const audit = await page.evaluate(`axe.run(document, {runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}}).then(result=>({violations:result.violations.map(item=>({id:item.id,impact:item.impact,nodes:item.nodes.map(node=>({target:node.target,summary:node.failureSummary}))})),incomplete:result.incomplete.length}))`);
-        results.push({ route, width, clippedControls: clipped, ...audit });
+        const performanceMetrics = await page.evaluate('({...window.__foodsharePerformance, ttfbMs: performance.getEntriesByType("navigation")[0]?.responseStart})');
+        results.push({ route, width, clippedControls: clipped, performance: performanceMetrics, ...audit });
         if (audit.violations.length) console.log('ACCESSIBILITY', route, width, JSON.stringify(audit.violations));
         if (width === 390 || width === 1440) {
           const shot = await page.send('Page.captureScreenshot', { format: 'png' });
@@ -208,16 +217,38 @@ async function main() {
       const roleTab = await tab(); await roleTab.send('Network.clearBrowserCookies');
       await roleTab.open('/login'); await roleTab.wait('!!document.querySelector("main input[type=password]")');
       const code = role === 'admin' ? requireRepo('./server/services/adminMfa').codeAt(Buffer.alloc(20),Math.floor(Date.now()/30000)) : '';
+      if (code) {
+        await roleTab.evaluate(`Array.from(document.querySelectorAll('main button')).find(button => button.textContent.trim() === 'Administrator sign-in').click()`);
+        await roleTab.wait('!!document.querySelector("input[name=code]")');
+      }
       await roleTab.evaluate(`(() => {
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
-        for(const [name,value] of [['email',${JSON.stringify('browser-')}+${JSON.stringify(role)}+'@example.invalid'],['password',${JSON.stringify(password)}],['code',${JSON.stringify(code)}]]) {
-          const input=document.querySelector('input[name='+name+']');setter.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));
+        for(const [name,value] of [['identifier',${JSON.stringify('browser-')}+${JSON.stringify(role)}+'@example.invalid'],['password',${JSON.stringify(password)}],['code',${JSON.stringify(code)}]]) {
+          const input=document.querySelector('input[name='+name+']');if(!input)continue;setter.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));
         }
         document.querySelector('main button[type=submit]').click();
       })()`);
       await roleTab.wait('!document.querySelector("main input[type=password]") && !!document.querySelector("main h1")');
       for(const route of routes) await inspect(roleTab,route,[320,390,1440]);
     }
+    const signupTab = await tab();
+    await signupTab.send('Network.clearBrowserCookies');
+    await signupTab.open('/register?role=volunteer');
+    await signupTab.wait('!!document.querySelector("main input[name=identifier]")');
+    await signupTab.evaluate(`(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+      const inputs = [document.querySelector('input[name=identifier]'), ...document.querySelectorAll('main input[type=password]')];
+      for (const [index, value] of ['local-browser-volunteer', ${JSON.stringify(password)}, ${JSON.stringify(password)}].entries()) {
+        setter.call(inputs[index], value);
+        inputs[index].dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      document.querySelector('main button[type=submit]').click();
+    })()`);
+    await signupTab.wait('location.pathname === "/verification" && !!document.querySelector("main h1")');
+    await signupTab.open('/profile');
+    await signupTab.wait('document.querySelector("main")?.innerText.includes("local-browser-volunteer")');
+    console.log('PASS username-only signup, automatic login, volunteer onboarding and session persistence');
+    await signupTab.send('Network.clearBrowserCookies');
     writeFileSync('/tmp/foodshare-browser-a11y.json', JSON.stringify(results,null,2));
     assert.equal(results.reduce((sum,result)=>sum+result.violations.length,0), 0, 'Accessibility violations; see /tmp/foodshare-browser-a11y.json');
     assert.equal(results.reduce((sum,result)=>sum+result.clippedControls.length,0),0,'Controls clipped beyond viewport');

@@ -21,6 +21,13 @@ router.patch('/organizations/:id', organizations.review);
 router.get('/matching-config', (req, res) => res.json({ weights: require('../matching/scoring').weights() }));
 router.get('/stats', controller.stats);
 router.get('/jobs/health', controller.jobHealth);
+router.get('/operations', async (req, res) => res.json({
+  runtime: require('../../utils/metrics').snapshot(),
+  worker: req.app.get('backgroundWorker').snapshot(),
+  queue: await require('../../jobs/queue').health(),
+  activeSockets: req.app.get('io').engine.clientsCount || 0,
+  accountWork: require('../../middleware/authWork').snapshot()
+}));
 router.get('/users', listValidation, controller.users);
 router.get('/users/:id', controller.user);
 router.patch('/users/:id/status', controller.updateUserStatus);

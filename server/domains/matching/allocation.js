@@ -1,3 +1,4 @@
+const { activeAccount } = require('../../config/accountPolicy');
 const Donation = require('../../models/Donation');
 const Preferences = require('../../models/MatchingPreferences');
 const User = require('../../models/User');
@@ -16,7 +17,7 @@ async function suggestions(req, res) {
   const until = Date.now() + 12_000;
   for (const profile of profiles.slice(0, 5)) {
     if (Date.now() > until) break;
-    const user = await User.findOne({ _id: profile.owner, role: 'recipient', isActive: true, isVerified: true });
+    const user = await User.findOne(activeAccount({ _id: profile.owner, role: 'recipient' }));
     const organization = await Organization.findOne({ owner: profile.owner, status: 'verified', type: { $in: ['ngo', 'shelter', 'community-organization'] } }).select('name type');
     if (!user || !organization) continue;
     try {

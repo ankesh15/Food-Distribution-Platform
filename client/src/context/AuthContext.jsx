@@ -251,10 +251,10 @@ export const AuthProvider = ({ children }) => {
     setLoading(false);
   };
 
-  const login = async (email, password, code) => {
+  const login = async (identifier, password, code) => {
     try {
       setError(null);
-      const response = await api.post('/auth/login', { email, password, ...(code ? { code } : {}) });
+      const response = await api.post('/auth/login', { identifier, password, ...(code ? { code } : {}) });
       
       signIn(response.data);
       
@@ -269,8 +269,9 @@ export const AuthProvider = ({ children }) => {
   const register = async userData => {
     try {
       setError(null);
-      const { data } = await api.post('/auth/register', userData);
-      return { success: true, message: data.message };
+      const { data, status } = await api.post('/auth/register', userData);
+      if (status === 201) signIn(data);
+      return { success: true, authenticated: status === 201, message: data.message };
     } catch (error) {
       const message = apiError(error);
       setError(message);
@@ -304,6 +305,13 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const requestRecoveryEmail = async (email, password) => {
+    const actor = user._id;
+    const { data } = await api.post('/auth/email', { email, password });
+    setUser(current => current?._id === actor ? { ...current, email: data.email } : current);
+    return data;
+  };
+
   const clearError = () => {
     setError(null);
   };
@@ -321,6 +329,7 @@ export const AuthProvider = ({ children }) => {
     register,
     logout,
     updateProfile,
+    requestRecoveryEmail,
     clearError,
     api,
     // Donation methods

@@ -108,3 +108,24 @@ test('offline logout clears memory and reports unconfirmed revocation', async ()
   expect(screen.getByText('Signed out')).toBeInTheDocument();
   expect(currentAccessToken()).toBeUndefined();
 });
+
+function SignupProbe() {
+  const { register, user } = useAuth();
+  return <>
+    <output>{user?.username || 'No account'}</output>
+    <button onClick={() => register({ username: 'new-member', password: 'fixture-password', role: 'recipient' })}>Register fixture</button>
+  </>;
+}
+
+test('signup uses the new device session and keeps credentials in memory', async () => {
+  localStorage.setItem('foodshareSession', 'signed-out');
+  api.post.mockResolvedValueOnce({ status: 201, data: {
+    ...restored, user: { username: 'new-member', isVerified: false }
+  } });
+  render(<AuthProvider><SignupProbe /></AuthProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Register fixture' }));
+  await screen.findByText('new-member');
+  expect(currentAccessToken()).toBe(restored.accessToken);
+  expect(localStorage.getItem('foodshareSession')).toBe(restored.sessionId);
+  expect(localStorage.getItem('accessToken')).toBeNull();
+});

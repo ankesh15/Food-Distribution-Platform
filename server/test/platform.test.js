@@ -1,5 +1,5 @@
 const request = require('supertest');
-const { origin, adminCode, cookie, authPost, verifiedLogin } = require('./authFixtures');
+const { origin, adminCode, cookie, authPost } = require('./authFixtures');
 const Session = require('../models/Session');
 const sharp = require('sharp');
 const User = require('../models/User');
@@ -29,8 +29,8 @@ const payload = overrides => ({
 async function register(name, role) {
   const email = `${name}@example.com`;
   const password = 'Strong-password-123';
-  await authPost(app, 'register').send({ email, password, firstName: name, lastName: 'Community', phone: '+919876543210', role }).expect(202);
-  return verifiedLogin(app, email, password);
+  const response = await authPost(app, 'register').send({ email, password, firstName: name, lastName: 'Community', phone: '+919876543210', role }).expect(201);
+  return { ...response.body, cookie: cookie(response) };
 }
 async function create(overrides, actor = donor) { return (await request(app).post('/api/donations').set(auth(actor)).send(payload(overrides)).expect(201)).body.donation; }
 function claim(d, actor = recipient) { return request(app).post(`/api/donations/${d._id}/claim`).set(auth(actor)); }
@@ -481,4 +481,16 @@ test('a standalone database retains direct pickup while volunteer assignment wri
   }).expect(503);
   await request(app).post(`/api/donations/${donation._id}/pickup`).set(auth(recipient)).expect(200);
   await request(app).post(`/api/donations/${donation._id}/complete`).set(auth(recipient)).expect(200);
+});
+
+test('a donor disabled after publishing cannot acquire a new claim or hand food over',async()=>{
+ const listing=await create();
+ const collected=await create();await claim(collected).expect(200);
+ await request(app).patch(`/api/admin/users/${donor.user._id}/status`).set(auth(admin)).send({isActive:false}).expect(200);
+ try {
+  await claim(listing).expect(409);
+  await request(app).post(`/api/donations/${collected._id}/pickup`).set(auth(recipient)).expect(409);
+  expect((await Donation.findById(listing._id)).status).toBe('available');
+  expect((await Donation.findById(collected._id)).status).toBe('claimed');
+ } finally {await request(app).patch(`/api/admin/users/${donor.user._id}/status`).set(auth(admin)).send({isActive:true}).expect(200);}
 });

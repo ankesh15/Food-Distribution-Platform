@@ -70,10 +70,10 @@ async function approve(actor, type, extra) {
 
 beforeAll(async () => {
   await runtime.open();
-  [donor, recipient, other, ngo, organizationDonor] = await Promise.all([
-    getAccount('donor', 'donor'), getAccount('recipient', 'recipient'), getAccount('other', 'recipient'),
-    getAccount('ngo', 'recipient'), getAccount('organization', 'donor')
-  ]);
+  [donor, recipient, other, ngo, organizationDonor] = [
+    await getAccount('donor', 'donor'), await getAccount('recipient', 'recipient'), await getAccount('other', 'recipient'),
+    await getAccount('ngo', 'recipient'), await getAccount('organization', 'donor')
+  ];
   await User.create({ email: 'operator@example.com', password, role: 'admin', isVerified: true,
     profile: { firstName: 'Review', lastName: 'Test' } });
   admin = (await authPost(app, 'login').send({ email: 'operator@example.com', password, code: adminCode() }).expect(200)).body;

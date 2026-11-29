@@ -1,3 +1,4 @@
+const { activeAccount } = require('../../config/accountPolicy');
 const { validationResult } = require('express-validator');
 const User = require('../../models/User');
 const { sendError } = require('../../utils/httpError');
@@ -115,7 +116,7 @@ const nearbyRecipients = async (req, res) => {
     }
 
     const recipients = await User.find({
-      role: 'recipient', isActive: true, isVerified: true, 'preferences.shareNearby': true,
+      ...activeAccount({ role: 'recipient' }), 'preferences.shareNearby': true,
       $expr: coarseRadius('profile.location.coordinates', Number(longitude), Number(latitude), Number(maxDistance))
     }).select('profile.firstName profile.lastName profile.organization').limit(100).maxTimeMS(3500);
 

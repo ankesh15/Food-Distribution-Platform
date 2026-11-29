@@ -92,3 +92,7 @@ See the [background jobs report](06_BACKGROUND_JOBS.md).
 | AUD-11, AUD-12, AUD-13, AUD-16 | Shared operational state, durable notification delivery, reminder deduplication and representative load verification remain open. |
 
 See the [security hardening report](03_SECURITY_HARDENING.md) and [threat model](03_THREAT_MODEL.md). Recommended next phase is deployment readiness and operational reliability after authorization.
+
+## Phases 12–14 final reconciliation · 29 November 2026
+
+Historical rows above are preserved. Current verified functionality, retired CRA paths and later security/logistics work are reconciled in 14_FEATURE_VERIFICATION.md. Six input/safety/performance/resilience findings were fixed in Phase 12; production/recovery and verification-tool defects were fixed and tested during Phases 13–14. Current evidence: 184 backend, 52 frontend and 72 browser checks plus production/development/recovery smoke. Runtime/frontend npm audits are clear; root dev18 moderate and vendor-qualified container findings remain. Prioritize R14-001 image triage and the live operational gates, then supported compatibility updates/representative performance/accessibility checks. Richer ML, batching, partial quantities, push, dark mode and inactive campaigns remain explicit separate decisions. Do not treat old open/resolved rows as the final release verdict; see 14_RELEASE_CHECKLIST.md.

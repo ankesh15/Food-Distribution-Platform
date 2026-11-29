@@ -6,13 +6,14 @@ const { accessSecret, refreshSecret, tokenHash } = require('../config/security')
 const { refreshCookie, cookieOptions } = require('../config/httpSecurity');
 const audit = require('./securityAudit');
 const { hasAdminKey } = require('./adminMfa');
+const { canSignIn } = require('../config/accountPolicy');
 
 const issuer = 'foodshare';
 const lifetime = 7 * 24 * 60 * 60 * 1000;
 const duplicateWindow = 10000;
 const isId = value => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
 const versionFilter = version => version ? { tokenVersion: version } : { $or: [{ tokenVersion: 0 }, { tokenVersion: { $exists: false } }] };
-const validSession = (user, session) => user?.isActive && user.isVerified === true &&
+const validSession = (user, session) => canSignIn(user) &&
   (user.role !== 'admin' || hasAdminKey(user.email)) && (user.tokenVersion || 0) === session.version;
 const active = () => ({ revokedAt: { $exists: false }, expiresAt: { $gt: new Date() } });
 
@@ -39,11 +40,11 @@ function labelFor(userAgent = '') {
   }
   return 'Other browser';
 }
-async function createSession(user, userAgent) {
+async function createSession(user, userAgent, transaction) {
   const session = new Session({ user: user._id, version: user.tokenVersion || 0, expiresAt: new Date(Date.now() + lifetime), label: labelFor(userAgent) });
   const token = signRefresh(session, session.generation);
   session.refreshHash = tokenHash(token);
-  await session.save();
+  await session.save({ session: transaction });
   return { token, session, user };
 }
 async function authenticateAccess(token) {

@@ -3,6 +3,7 @@ const { body } = require('express-validator');
 const { authenticateToken, requireDonor } = require('../../middleware/auth');
 const { listValidation, validate } = require('../../middleware/validation');
 const controller = require('./controller');
+const { authWork } = require('../../middleware/authWork');
 
 router.get('/profile', authenticateToken, controller.profile);
 router.put('/profile', authenticateToken, (req, res, next) => {
@@ -13,7 +14,8 @@ router.put('/profile', authenticateToken, (req, res, next) => {
   }
   next();
 }, [
-  ...['firstName', 'lastName'].map(key => body(key).optional().isString().trim().isLength({ min: 1, max: 100 })),
+  body('firstName').optional().isString().trim().isLength({ min: 1, max: 100 }),
+  body('lastName').optional().isString().trim().isLength({ max: 100 }),
   ...['organization', 'address'].map(key => body(key).optional().isString().trim().isLength({ max: 200 })),
   body('phone').optional().isString().matches(/^(|[+]?[1-9][\d]{0,15})$/),
   body('preferences').optional().isObject(),
@@ -31,7 +33,7 @@ router.put('/password', [
   body('newPassword')
     .isString().bail().isLength({ min: 8, max: 72 }).bail().custom(value => Buffer.byteLength(value, 'utf8') <= 72)
     .withMessage('New password must be 8 to 72 characters')
-], controller.changePassword);
+], authWork(controller.changePassword));
 router.get('/donations', authenticateToken, listValidation, controller.donations);
 router.get('/claimed-donations', authenticateToken, listValidation, controller.claimedDonations);
 router.get('/summary', authenticateToken, controller.summary);

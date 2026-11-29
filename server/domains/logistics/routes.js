@@ -6,7 +6,7 @@ const { validId, validate, singleQueryValues } = require('../../middleware/valid
 const { pagination, pageInfo } = require('../../utils/query');
 const Delivery = require('../../models/Delivery');
 const Event = require('../../models/DeliveryEvent');
-const Message = require('../../models/DeliveryMessage');
+const { unreadCounts } = require('./unread');
 const Donation = require('../../models/Donation');
 const { statuses, active } = require('../../../shared/logistics.json');
 const { find, participant, operational, present } = require('./access');
@@ -37,11 +37,8 @@ router.get('/', ...listValidation, async (req, res) => {
     Delivery.find(filter).sort({ updatedAt: -1, _id: -1 }).limit(limit).skip(skip).maxTimeMS(3500),
     Delivery.countDocuments(filter).maxTimeMS(3500)
   ]);
-  const deliveries = await Promise.all(records.map(async record => ({
-    ...present(record, actor),
-    unread: record.volunteer && participant(record, actor) ?
-      await Message.countDocuments({ delivery: record._id, thread: record.thread, unreadFor: actor._id }) : 0
-  })));
+  const unread = await unreadCounts(records, actor);
+  const deliveries = records.map(record => ({ ...present(record, actor), unread: unread.get(`${record._id}/${record.thread}`) || 0 }));
   res.json({ deliveries, ...pageInfo(total, page, limit) });
 });
 

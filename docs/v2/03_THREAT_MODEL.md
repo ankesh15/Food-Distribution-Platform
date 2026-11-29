@@ -49,3 +49,13 @@
 | Socket.IO `/socket.io` | Exact Origin and active bearer session, then membership in only authorized server-created rooms. No application-layer inbound events. |
 
 References: [OWASP API Security Top 10](https://api-security.owasp.org/editions/2023/en/0x11-t10/) · [Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) · [CSRF Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) · [Forgot Password](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) · [WebSocket Security](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html) · [RFC 6238](https://www.rfc-editor.org/info/rfc6238/)
+
+## 29 November 2026 release-review extension
+
+New boundaries: Caddy→private API, operator-mounted secret files, persistent image volume, encrypted offline backup archives and admin-only process monitoring. Secret mounts are only as protected as the host filesystem. Backup authentication precedes extraction; only empty recovery destinations are accepted. Treat local snapshot scripts as privileged operator tooling, never expose them through HTTP. Quiesce all writers or use a reviewed point-in-time database/storage backup service.
+
+Runtime limits remain process-local. Do not add replicas before shared limits, revocation/socket fanout and distributed storage controls exist. Strict container scanning currently reports unresolved upstream OS packages, including a critical zlib entry; exploitability has not been established and release requires vendor/risk review. Development Compose's unauthenticated replica is loopback/private-network demonstration infrastructure, not a production database template. See final security/release reports for current verdict; earlier security claims do not certify the new infrastructure.
+
+## Account identifier and email policy update · 29 November 2026
+
+Normal login is independent of email ownership by default. Both aliases of a dual-identifier account share an attempt budget. Partial unique indexes enforce normalized identifier uniqueness. Administrator MFA and disabled-account checks remain independent. Email proves recovery eligibility only after a token and current password are both presented. Username-only recovery has no alternate reset channel. See the [current authentication guide](AUTHENTICATION_SIMPLIFICATION.md).

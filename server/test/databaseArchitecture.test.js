@@ -9,6 +9,7 @@ const donations = require('../domains/donations/service');
 const requests = require('../domains/requests/service');
 const { inspectLegacy } = require('../../scripts/audit-legacy-data');
 
+const fixturePassword = require('node:crypto').randomBytes(24).toString('hex');
 let replica;
 let donor;
 let recipient;
@@ -22,8 +23,8 @@ beforeAll(async () => {
   await mongoose.connect(replica.getUri());
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   [donor, recipient] = await User.create([
-    { email: 'donor@phase5.example.invalid', role: 'donor', password: 'Synthetic-pass-123', profile: { firstName: 'Test', lastName: 'Donor' } },
-    { email: 'recipient@phase5.example.invalid', role: 'recipient', password: 'Synthetic-pass-123', profile: { firstName: 'Test', lastName: 'Recipient' } }
+    { email: 'donor@phase5.example.invalid', role: 'donor', isVerified: true, password: fixturePassword, profile: { firstName: 'Test', lastName: 'Donor' } },
+    { email: 'recipient@phase5.example.invalid', role: 'recipient', isVerified: true, password: fixturePassword, profile: { firstName: 'Test', lastName: 'Recipient' } }
   ]);
 });
 

@@ -1,3 +1,5 @@
+> Historical Phase 1 snapshot. Source paths and unsupported capabilities below describe that checkout. See [current feature verification](14_FEATURE_VERIFICATION.md) for later Vite, session, organization, volunteer, matching and analytics implementation; historical text is retained for audit traceability.
+
 # Phase 1 feature inventory
 
 All API paths below are relative to `/api`. A UI route guard is an interaction control. API middleware and query predicates determine authorization. Status reflects the current implementation and the verification scope in [PROGRESS.md](PROGRESS.md). Detailed issues are in the [technical audit](01_PROJECT_AUDIT.md) and [security findings](01_SECURITY_FINDINGS.md).

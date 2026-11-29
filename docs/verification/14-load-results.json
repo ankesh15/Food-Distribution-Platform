@@ -1,0 +1,251 @@
+{
+  "fixture": {
+    "database": "disposable replica set",
+    "donations": 2000,
+    "availableDonations": 3,
+    "accounts": 100,
+    "providers": "mocked routing; no email/SMS",
+    "rateLimits": "unchanged",
+    "runner": "native Node HTTP load harness; no external target accepted"
+  },
+  "stages": [
+    {
+      "concurrentClients": 10,
+      "requests": 50,
+      "elapsedMs": 1131.6111250000004,
+      "requestsPerSecond": 44.184790070882336,
+      "endpoints": [
+        {
+          "route": "/api/donations?status=available&limit=10",
+          "requests": 10,
+          "statuses": {
+            "200": 10
+          },
+          "meanMs": 199.8243000999999,
+          "p50Ms": 193.26468699999987,
+          "p95Ms": 233.4715759999999,
+          "p99Ms": 233.4715759999999,
+          "payloadBytes": 26450
+        },
+        {
+          "route": "/api/notifications?limit=10",
+          "requests": 10,
+          "statuses": {
+            "200": 10
+          },
+          "meanMs": 95.69250739999988,
+          "p50Ms": 95.06820400000015,
+          "p95Ms": 100.44024899999931,
+          "p99Ms": 100.44024899999931,
+          "payloadBytes": 670
+        },
+        {
+          "route": "/api/analytics/summary",
+          "requests": 10,
+          "statuses": {
+            "200": 10
+          },
+          "meanMs": 102.78009800000018,
+          "p50Ms": 102.80145900000025,
+          "p95Ms": 109.11332800000037,
+          "p99Ms": 109.11332800000037,
+          "payloadBytes": 16850
+        },
+        {
+          "route": "/api/matching",
+          "requests": 10,
+          "statuses": {
+            "200": 10
+          },
+          "meanMs": 313.8700591,
+          "p50Ms": 309.5817990000005,
+          "p95Ms": 331.3369730000004,
+          "p99Ms": 331.3369730000004,
+          "payloadBytes": 28779
+        }
+      ],
+      "claim": {
+        "winners": 1,
+        "expectedConflicts": 9,
+        "p95Ms": 262.40709999999945
+      },
+      "cpuMs": 1810.673,
+      "peakRssBytes": 188305408,
+      "eventLoopP95Ms": 39.223295,
+      "databaseConnections": 25
+    },
+    {
+      "concurrentClients": 50,
+      "requests": 250,
+      "elapsedMs": 1877.6804220000004,
+      "requestsPerSecond": 133.1429976426521,
+      "endpoints": [
+        {
+          "route": "/api/donations?status=available&limit=10",
+          "requests": 50,
+          "statuses": {
+            "200": 50
+          },
+          "meanMs": 237.39828390000002,
+          "p50Ms": 236.25312900000063,
+          "p95Ms": 393.44168700000046,
+          "p99Ms": 395.7536630000004,
+          "payloadBytes": 132250
+        },
+        {
+          "route": "/api/notifications?limit=10",
+          "requests": 50,
+          "statuses": {
+            "200": 50
+          },
+          "meanMs": 227.15188219999996,
+          "p50Ms": 230.79560299999957,
+          "p95Ms": 243.25706600000012,
+          "p99Ms": 247.55875900000046,
+          "payloadBytes": 3706
+        },
+        {
+          "route": "/api/analytics/summary",
+          "requests": 50,
+          "statuses": {
+            "200": 50
+          },
+          "meanMs": 195.06538960000006,
+          "p50Ms": 197.38616000000002,
+          "p95Ms": 226.81741000000056,
+          "p99Ms": 226.93841800000064,
+          "payloadBytes": 84863
+        },
+        {
+          "route": "/api/matching",
+          "requests": 50,
+          "statuses": {
+            "200": 50
+          },
+          "meanMs": 558.2972310399999,
+          "p50Ms": 558.7891319999999,
+          "p95Ms": 559.262135,
+          "p99Ms": 563.1891310000001,
+          "payloadBytes": 143781
+        }
+      ],
+      "claim": {
+        "winners": 1,
+        "expectedConflicts": 49,
+        "p95Ms": 411.3285960000003
+      },
+      "cpuMs": 2815.249,
+      "peakRssBytes": 221446144,
+      "eventLoopP95Ms": 48.496639,
+      "databaseConnections": 31
+    },
+    {
+      "concurrentClients": 100,
+      "requests": 500,
+      "elapsedMs": 2780.5035549999993,
+      "requestsPerSecond": 179.8235427898959,
+      "endpoints": [
+        {
+          "route": "/api/donations?status=available&limit=10",
+          "requests": 100,
+          "statuses": {
+            "200": 100
+          },
+          "meanMs": 234.23323886999992,
+          "p50Ms": 200.17250200000035,
+          "p95Ms": 361.2058499999994,
+          "p99Ms": 371.0702689999998,
+          "payloadBytes": 264500
+        },
+        {
+          "route": "/api/notifications?limit=10",
+          "requests": 100,
+          "statuses": {
+            "200": 100
+          },
+          "meanMs": 223.03074690999995,
+          "p50Ms": 223.74887599999965,
+          "p95Ms": 245.97682299999997,
+          "p99Ms": 246.24237400000038,
+          "payloadBytes": 7413
+        },
+        {
+          "route": "/api/analytics/summary",
+          "requests": 100,
+          "statuses": {
+            "200": 100
+          },
+          "meanMs": 271.30506063000007,
+          "p50Ms": 271.59910899999977,
+          "p95Ms": 341.45918900000015,
+          "p99Ms": 341.68950399999994,
+          "payloadBytes": 170742
+        },
+        {
+          "route": "/api/matching",
+          "requests": 100,
+          "statuses": {
+            "200": 100
+          },
+          "meanMs": 971.4679851600002,
+          "p50Ms": 973.0073149999998,
+          "p95Ms": 982.6637999999994,
+          "p99Ms": 983.6393030000008,
+          "payloadBytes": 287749
+        }
+      ],
+      "claim": {
+        "winners": 1,
+        "expectedConflicts": 99,
+        "p95Ms": 781.4058490000007
+      },
+      "cpuMs": 3655.692,
+      "peakRssBytes": 242941952,
+      "eventLoopP95Ms": 38.371327,
+      "databaseConnections": 31
+    }
+  ],
+  "unreadOptimization": {
+    "rows": 30,
+    "beforeQueries": 30,
+    "afterQueries": 1,
+    "repetitions": 10,
+    "beforeMeanMs": 5.329425399999854,
+    "afterMeanMs": 3.1856000999996468
+  },
+  "queue": {
+    "jobs": 50,
+    "elapsedMs": 221.04851599999893,
+    "jobsPerSecond": 226.18395379919565,
+    "handler": "actual persistent workflow inbox, no provider sends"
+  },
+  "login": [
+    {
+      "concurrentClients": 10,
+      "statuses": {
+        "200": 4,
+        "503": 6
+      },
+      "p95Ms": 1075.4419510000007,
+      "note": "Normal IP/account limits and four-slot password-work budget remain enabled; 429/503 are explicit protective rejections."
+    },
+    {
+      "concurrentClients": 50,
+      "statuses": {
+        "200": 4,
+        "429": 26,
+        "503": 20
+      },
+      "p95Ms": 1083.307605,
+      "note": "Normal IP/account limits and four-slot password-work budget remain enabled; 429/503 are explicit protective rejections."
+    },
+    {
+      "concurrentClients": 100,
+      "statuses": {
+        "429": 100
+      },
+      "p95Ms": 55.53620899999987,
+      "note": "Normal IP/account limits and four-slot password-work budget remain enabled; 429/503 are explicit protective rejections."
+    }
+  ]
+}

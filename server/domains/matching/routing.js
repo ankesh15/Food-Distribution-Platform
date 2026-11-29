@@ -47,7 +47,7 @@ async function road(from, to, { geometry = false } = {}) {
         result = await decode(await fetch(base, { signal: AbortSignal.timeout(3000), redirect: 'error' }));
         break;
       } catch {
-        if (attempt === 1) throw new HttpError(502, 'Road routing is temporarily unavailable');
+        if (attempt === 1) { require('../../utils/metrics').failure('routing_failed'); throw new HttpError(502, 'Road routing is temporarily unavailable'); }
       }
     }
     if (['NoRoute', 'NoSegment'].includes(result.code)) return null;

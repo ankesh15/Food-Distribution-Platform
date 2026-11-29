@@ -27,8 +27,8 @@ async function account(name, role) {
     await User.create({ email, password, role, isVerified: true, profile: { firstName: name, lastName: 'Test' } });
     return (await authPost(app, 'login').send({ email, password, code: adminCode() }).expect(200)).body;
   }
-  await authPost(app, 'register').send({ email, password, role, firstName: name, lastName: 'Test' }).expect(202);
-  return verifiedLogin(app, email, password);
+  const username = name === 'first' ? undefined : name;
+  return (await authPost(app, 'register').send({ ...(username ? { username } : { email }), password, role, firstName: name, lastName: 'Test' }).expect(201)).body;
 }
 
 function preferences(overrides = {}) {
@@ -84,11 +84,11 @@ beforeAll(async () => {
   });
   await mongoose.connect(replica.getUri());
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
-  [donor, recipient, first, second, outsider, admin, alternateRecipient] = await Promise.all([
-    account('donor', 'donor'), account('recipient', 'recipient'), account('first', 'volunteer'),
-    account('second', 'volunteer'), account('outsider', 'volunteer'), account('operator', 'admin'),
-    account('alternate-recipient', 'recipient')
-  ]);
+  [donor, recipient, first, second, outsider, admin, alternateRecipient] = [
+    await account('donor', 'donor'), await account('recipient', 'recipient'), await account('first', 'volunteer'),
+    await account('second', 'volunteer'), await account('outsider', 'volunteer'), await account('operator', 'admin'),
+    await account('alternate-recipient', 'recipient')
+  ];
   await approve(first, 'first');
   await approve(second, 'second');
   await api('put', '/deliveries/volunteer/profile', first).send(preferences()).expect(200);
@@ -337,4 +337,20 @@ test('complete matching-to-delivery and direct pickup update scoped analytics an
   }
   expect(await require('../models/Notification').countDocuments({donationId:donation._id})).toBeGreaterThan(0);
   expect(await require('../models/DomainEvent').countDocuments({source:donation._id,kind:'donation-completed'})).toBe(1);
+});
+
+test('delivery lists batch unread counts and isolate the current participant and assignment thread', async () => {
+  const Message = require('../models/DeliveryMessage');
+  const { unreadCounts } = require('../domains/logistics/unread');
+  const records = [0,1,2].map(index=>({_id:new mongoose.Types.ObjectId(),donor:donor.user._id,recipient:recipient.user._id,volunteer:first.user._id,thread:2,index}));
+  await Message.create(records.flatMap(record=>[
+    {delivery:record._id,thread:2,sequence:1,sender:first.user._id,body:'Controlled unread message',unreadFor:[donor.user._id]},
+    {delivery:record._id,thread:1,sequence:1,sender:first.user._id,body:'Old assignment thread',unreadFor:[donor.user._id]}
+  ]));
+  const scoped=await unreadCounts(records,await User.findById(donor.user._id));
+  expect([...scoped.values()]).toEqual([1,1,1]);
+  expect((await unreadCounts(records,await User.findById(outsider.user._id))).size).toBe(0);
+  const counts=jest.spyOn(Message,'countDocuments');const batches=jest.spyOn(Message,'aggregate');
+  await api('get','/deliveries?limit=30',donor).expect(200);
+  expect(counts).not.toHaveBeenCalled();expect(batches).toHaveBeenCalledTimes(1);
 });

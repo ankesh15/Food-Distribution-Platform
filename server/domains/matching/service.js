@@ -1,3 +1,4 @@
+const { activeAccount } = require('../../config/accountPolicy');
 const { createHash } = require('node:crypto');
 const Recommendation = require('../../models/Recommendation');
 const Donation = require('../../models/Donation');
@@ -51,7 +52,7 @@ async function recommendations(actor, { requestId, donationId } = {}, internal =
   for (const donation of candidates.slice(0, 20)) {
     if (Date.now() >= stopAt) { timeLimited = true; break; }
     if (!compatible(donation, preferences) || !demandCompatible(donation, demand)) continue;
-    const donor = await User.exists({ _id: donation.donor, isActive: true, isVerified: true });
+    const donor = await User.exists(activeAccount({ _id: donation.donor }));
     if (!donor) continue;
     try { await checkHandover(donation, actor); }
     catch (error) { if (error instanceof HttpError && error.status < 500) continue; throw error; }

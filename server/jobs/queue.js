@@ -1,4 +1,4 @@
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 const BackgroundJob = require('../models/BackgroundJob');
 const { writeLog, errorName } = require('../utils/logger');
 
@@ -77,7 +77,7 @@ async function processOne(handlers, { key, clock = () => new Date() } = {}) {
   const result = await BackgroundJob.updateOne(ownership, update);
   if (!result.modifiedCount) return { outcome: 'lease_lost' };
   if (failure) writeLog(outcome === 'failed' ? 'error' : 'warn', 'background_job_failed', {
-    kind: job.kind, attempt: job.attempts, outcome, failure
+    jobId: createHash('sha256').update(job._id).digest('hex').slice(0, 16), kind: job.kind, attempt: job.attempts, outcome, failure
   });
   return { outcome, kind: job.kind };
 }

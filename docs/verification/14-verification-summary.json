@@ -1,0 +1,160 @@
+{
+  "date": "2026-11-29",
+  "baseline": "d5a321d",
+  "backend": {
+    "tests": 184,
+    "suites": 18,
+    "result": "passed"
+  },
+  "frontend": {
+    "tests": 52,
+    "suites": 12,
+    "result": "passed"
+  },
+  "browser": {
+    "combinations": 72,
+    "automatedViolations": 0,
+    "manualReviewRequired": true,
+    "result": "passed"
+  },
+  "serverOnlyCoverage": {
+    "lines": {
+      "total": 3404,
+      "covered": 3107,
+      "skipped": 0,
+      "pct": 91.27
+    },
+    "statements": {
+      "total": 4075,
+      "covered": 3512,
+      "skipped": 0,
+      "pct": 86.18
+    },
+    "functions": {
+      "total": 641,
+      "covered": 562,
+      "skipped": 0,
+      "pct": 87.67
+    },
+    "branches": {
+      "total": 2628,
+      "covered": 2033,
+      "skipped": 0,
+      "pct": 77.35
+    },
+    "branchesTrue": {
+      "total": 0,
+      "covered": 0,
+      "skipped": 0,
+      "pct": 100
+    }
+  },
+  "development": {
+    "scope": "disposable development Compose; no saved .env",
+    "checks": [
+      "development target",
+      "Vite SPA",
+      "API proxy",
+      "private replica initialization",
+      "database readiness",
+      "operator bootstrap packaged",
+      "registration and captured verification email",
+      "single-use verification through API proxy",
+      "separate verified login and replay rejection"
+    ],
+    "status": "passed"
+  },
+  "production": {
+    "scope": "disposable production Compose, internal fixture Mongo and captured SMTP configuration; no live provider delivery",
+    "checks": [
+      "startup",
+      "SPA route",
+      "HTTP-to-HTTPS redirect",
+      "gzip asset compression",
+      "database readiness",
+      "HTTPS cookie/login/refresh",
+      "WebSocket upgrade/auth",
+      "discovery",
+      "matching fallback",
+      "analytics",
+      "forecast fallback",
+      "admin monitoring isolation",
+      "worker poll",
+      "persistent image across restart",
+      "graceful stop",
+      "database outage and reconnect",
+      "encrypted backup dry run and empty-target restoration",
+      "nonempty restoration rejection",
+      "restored image byte equality",
+      "proxy outage request-log redaction"
+    ],
+    "backup": {
+      "status": "encrypted",
+      "bytes": 10287
+    },
+    "dry": {
+      "status": "verified-dry-run",
+      "files": 4,
+      "createdAt": "2026-11-29T04:46:44.626Z"
+    },
+    "apply": {
+      "status": "restored-to-empty-target",
+      "files": 4
+    },
+    "restoreElapsedMs": 4345,
+    "totalElapsedMs": 31141
+  },
+  "npmAudits": {
+    "root": {
+      "info": 0,
+      "low": 0,
+      "moderate": 18,
+      "high": 0,
+      "critical": 0,
+      "total": 18
+    },
+    "runtime": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "client": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "client-runtime": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    }
+  },
+  "containerScan": {
+    "exit": 1,
+    "high": 33,
+    "critical": 1,
+    "exploitability": "not established; see vendor qualification in final security report"
+  },
+  "currentSecretSnapshot": {
+    "exit": 1,
+    "reviewedFalsePositives": 4,
+    "confirmedRealLeaks": 0
+  },
+  "hostedCI": "not executed",
+  "realProviderDeliverability": "not verified",
+  "productionDeployment": "not performed",
+  "databaseMigration": "none",
+  "npmDependenciesChanged": false,
+  "verdict": "local implementation verified; hold public release for documented security and operational gates",
+  "syntaxGate": "Every file individually parsed; later-invalid-file regression passed",
+  "restoreVolume": "Existing mounted root preserved; inode/permission/nonempty/link regression and actual mounted-root recovery passed"
+}

@@ -1,15 +1,17 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { isUsername, rules } = require('../services/identifiers');
+const { identifierIndexes } = require('../config/accountIndexes');
 
 const userSchema = new mongoose.Schema({
   email: {
     type: String,
-    required: true,
-    unique: true,
+    maxlength: rules.maxEmailLength,
     lowercase: true,
     trim: true,
     match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please enter a valid email']
   },
+  username: { type: String, lowercase: true, trim: true, validate: isUsername },
   password: {
     type: String,
     required: true,
@@ -29,7 +31,7 @@ const userSchema = new mongoose.Schema({
     },
     lastName: {
       type: String,
-      required: true,
+      default: '',
       trim: true
     },
     phone: {
@@ -98,6 +100,15 @@ const userSchema = new mongoose.Schema({
   timestamps: true,
   optimisticConcurrency: true
 });
+
+userSchema.pre('validate', function () {
+  if (!this.email && !this.username) this.invalidate('email', 'Provide an email address or username');
+  for (const key of ['email', 'username']) {
+    if (this[key] === null || this[key] === '') this.invalidate(key, 'Omit unused identifiers');
+  }
+  if (this.role === 'admin' && !this.email) this.invalidate('email', 'Administrator email is required');
+});
+for (const { key, ...options } of identifierIndexes) userSchema.index(key, options);
 
 // Index for geospatial queries
 userSchema.index({ "profile.location": "2dsphere" });

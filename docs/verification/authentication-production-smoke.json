@@ -1,0 +1,40 @@
+{
+  "scope": "disposable production Compose, internal fixture Mongo and no SMTP configuration",
+  "checks": [
+    "startup without SMTP configuration",
+    "SPA route",
+    "HTTP-to-HTTPS redirect",
+    "gzip asset compression",
+    "database readiness",
+    "HTTPS cookie/login/refresh",
+    "WebSocket upgrade/auth",
+    "discovery",
+    "matching fallback",
+    "analytics",
+    "forecast fallback",
+    "admin monitoring isolation",
+    "worker poll",
+    "persistent image across restart",
+    "graceful stop",
+    "database outage and reconnect",
+    "encrypted backup dry run and empty-target restoration",
+    "nonempty restoration rejection",
+    "restored image byte equality",
+    "proxy outage request-log redaction"
+  ],
+  "backup": {
+    "status": "encrypted",
+    "bytes": 10287
+  },
+  "dry": {
+    "status": "verified-dry-run",
+    "files": 4,
+    "createdAt": "2026-11-29T14:17:57.432Z"
+  },
+  "apply": {
+    "status": "restored-to-empty-target",
+    "files": 4
+  },
+  "restoreElapsedMs": 4010,
+  "totalElapsedMs": 24711
+}

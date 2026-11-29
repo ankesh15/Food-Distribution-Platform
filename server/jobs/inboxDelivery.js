@@ -1,3 +1,4 @@
+const { activeAccount } = require('../config/accountPolicy');
 const { createHash } = require('node:crypto');
 const Notification = require('../models/Notification');
 const User = require('../models/User');
@@ -16,7 +17,7 @@ async function saveAndPush(item, user, io) {
 }
 
 async function retryWorkflowInbox(job, clock, io) {
-  if (!await User.exists({ _id: job.user, isVerified: true, isActive: true })) return 'skipped';
+  if (!await User.exists(activeAccount({ _id: job.user }))) return 'skipped';
   await saveAndPush({
     _id: job.noticeId, title: job.noticeTitle,
     message: 'Sign in to FoodShare to review this update.',

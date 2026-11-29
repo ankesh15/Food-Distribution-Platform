@@ -9,40 +9,71 @@ const { queueAccountLink } = require('../../jobs/accountDelivery');
 const { atomicWhenSupported } = require('../../utils/transaction');
 const { verifyTotp } = require('../../services/adminMfa');
 const audit = require('../../services/securityAudit');
+const { canSignIn, emailVerificationRequired } = require('../../config/accountPolicy');
+const { identityType } = require('../../services/identifiers');
+const { emailConfigured } = require('../../services/emailService');
+const { errorName, writeLog } = require('../../utils/logger');
 
 const dummyHash = bcrypt.hash(randomBytes(24).toString('hex'), 12);
 const verificationMessage = 'If verification is needed, a link will be sent to that address.';
 const recoveryMessage = 'If the account can be recovered, a link will be sent to that address.';
 
+const identifierConflict = res => res.status(409).json({ message: 'That sign-in identifier is unavailable' });
+const duplicateIdentifier = error => error.code === 11000 && (error.keyPattern?.email || error.keyPattern?.username);
+const canSendLinks = () => emailConfigured() && process.env.BACKGROUND_WORKER_ENABLED !== 'false';
+
 const register = async (req, res) => {
-  const { email, password, role, firstName, lastName, phone, organization, address } = req.body;
+  const { email, username, password, role, firstName, lastName, phone, organization, address } = req.body;
+  const requiresEmail = emailVerificationRequired();
+  if (requiresEmail && !email) return res.status(400).json({ message: 'An email address is required to verify your account' });
+
+  // Let the unique indexes arbitrate concurrent registrations.
+  let result;
   try {
-    // Hash even for duplicate addresses. The unique index arbitrates concurrent submissions.
-    await atomicWhenSupported(User.db, async session => {
-      const user = new User({ email, password, role, profile: { firstName, lastName, phone, organization, address } });
-      await user.save({ session });
-      await queueAccountLink(email, 'verify', session);
+    result = await atomicWhenSupported(User.db, async transaction => {
+      const user = new User({ email, username, password, role,
+        profile: { firstName: firstName || 'FoodShare member', lastName: lastName || '', phone, organization, address } });
+      await user.save({ session: transaction });
+      return requiresEmail ? { user } : sessions.createSession(user, req.get('User-Agent'), transaction);
     });
   } catch (error) {
-    if (error.code !== 11000 || !error.keyPattern?.email) throw error;
-    await queueAccountLink(email, 'verify');
+    if (!duplicateIdentifier(error)) throw error;
+    return identifierConflict(res);
   }
-  res.status(202).json({ message: verificationMessage });
+
+  audit(req, 'registration', 'success', { actor: result.user._id, session: result.session?._id });
+  if (requiresEmail) {
+    try {
+      if (canSendLinks()) await queueAccountLink(email, 'verify');
+    } catch (error) {
+      writeLog('warn', 'account_verification_enqueue_failed', { error: errorName(error) });
+    }
+    return res.status(202).json({ message: 'Account created. Verify your email before signing in. You can request a new link if needed.' });
+  }
+  const prior = readRefreshCookie(req);
+  if (prior) await sessions.revokeCookie(req, prior);
+  return sessions.sendSession(res.status(201), result);
+};
+
+const loadLoginAccount = async (req, res, next) => {
+  const { identifier } = req.body;
+  req.loginAccount = await User.findOne({ [identityType(identifier)]: identifier }).select('+password +adminTotpStep');
+  next();
 };
 
 const login = async (req, res) => {
-  const { email, password, code } = req.body;
-  const user = await User.findOne({ email }).select('+password +adminTotpStep');
+  const { password, code } = req.body;
+  const user = req.loginAccount;
   const matches = await bcrypt.compare(password, user ? user.password : await dummyHash);
   const refuse = () => {
     audit(req, 'login', 'rejected');
-    return res.status(401).json({ message: 'Invalid credentials or sign-in unavailable. Check your details and verify your email.' });
+    return res.status(401).json({ message: 'Invalid credentials or sign-in unavailable.' });
   };
-  if (!matches || !user?.isActive || !user.isVerified) return refuse();
+  if (!matches || !canSignIn(user)) return refuse();
   const changes = { lastLogin: new Date() };
   const guards = { _id: user._id, password: user.password, isActive: true, ...sessions.versionFilter(user.tokenVersion || 0) };
   if (user.role === 'admin') {
-    const step = verifyTotp(email, code);
+    const step = verifyTotp(user.email, code);
     if (step === undefined || step <= (user.adminTotpStep ?? -1)) return refuse();
     (guards.$and ??= []).push({ $or: [{ adminTotpStep: { $exists: false } }, { adminTotpStep: { $lt: step } }] });
     changes.adminTotpStep = step;
@@ -93,20 +124,53 @@ const revoke = async (req, res) => {
 };
 
 const resend = async (req, res) => {
-  await queueAccountLink(req.body.email, 'verify');
+  if (canSendLinks()) await queueAccountLink(req.body.email, 'verify');
   res.status(202).json({ message: verificationMessage });
 };
 
 const forgot = async (req, res) => {
-  await queueAccountLink(req.body.email, 'reset');
+  if (canSendLinks()) await queueAccountLink(req.body.email, 'reset');
   res.status(202).json({ message: recoveryMessage });
+};
+
+const addOrVerifyEmail = async (req, res) => {
+  const { email, password } = req.body;
+  const user = await User.findOne({ _id: req.user._id, role: { $ne: 'admin' }, isActive: true }).select('+password');
+  if (!user || user.isVerified || !await user.comparePassword(password)) {
+    return res.status(400).json({ message: 'Unable to update recovery email. Check your current password and email settings.' });
+  }
+  if (user.email && user.email !== email) {
+    return res.status(409).json({ message: 'Use the address already associated with this account' });
+  }
+  if (!user.email) {
+    try {
+      const updated = await User.updateOne({
+        _id: user._id, role: { $ne: 'admin' }, isActive: true, password: user.password, email: { $exists: false }
+      }, { $set: { email, isVerified: false }, $unset: { verification: 1, recovery: 1, lastLinkRequest: 1 }, $inc: { __v: 1 } }, { runValidators: true });
+      if (!updated.modifiedCount) return res.status(409).json({ message: 'Account changed. Refresh and try again.' });
+    } catch (error) {
+      if (duplicateIdentifier(error)) return identifierConflict(res);
+      throw error;
+    }
+    audit(req, 'recovery_email_added', 'success');
+  }
+  let verificationRequested = false;
+  if (canSendLinks()) {
+    try {
+      await queueAccountLink(email, 'verify');
+      verificationRequested = true;
+    } catch (error) {
+      writeLog('warn', 'account_verification_enqueue_failed', { error: errorName(error) });
+    }
+  }
+  res.json({ email, verificationRequested });
 };
 
 const verifyEmail = async (req, res) => {
   const user = await accountTokens.verifyEmail(req.body.token, req.body.password);
   if (!user) return res.status(400).json({ message: 'Invalid or expired link' });
   audit(req, 'email_verification', 'success', { actor: user._id });
-  res.json({ message: 'Email verified. You can now sign in.' });
+  res.json({ message: 'Email address verified.' });
 };
 
 const resetPassword = async (req, res) => {
@@ -119,4 +183,4 @@ const resetPassword = async (req, res) => {
 
 const identity = (req, res) => res.json({ valid: true, user: req.user.getPublicProfile() });
 
-module.exports = { register, login, refresh, logout, logoutAll, sessionsList, revoke, resend, forgot, verifyEmail, resetPassword, identity };
+module.exports = { register, loadLoginAccount, login, addOrVerifyEmail, refresh, logout, logoutAll, sessionsList, revoke, resend, forgot, verifyEmail, resetPassword, identity };

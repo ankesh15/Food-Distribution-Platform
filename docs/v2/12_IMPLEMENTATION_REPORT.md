@@ -1,0 +1,13 @@
+# Phase 12 implementation and independent review
+
+29 November 2026. Baseline d5a321d on codex/foodshare-modernization. Completed controlled testing/performance work; no production deployment.
+
+Problems and fixes: [six confirmed findings](12_BUG_FIXES.md), with reproduction, root cause, smallest fix and acceptance evidence. Reports cover [security](12_SECURITY_REGRESSION.md), [tests](12_TEST_REPORT.md), [load](12_LOAD_TEST_REPORT.md), [performance](12_PERFORMANCE_REPORT.md), [accessibility](12_ACCESSIBILITY_REPORT.md) and [ML](12_ML_VERIFICATION.md). Runtime architecture remains MERN modular monolith; direct pickup preserved.
+
+Created: eight Phase 12 reports, six verification JSON artifacts, unread aggregation, account-work limiter, render boundary and their regressions, isolated load benchmark. Modified: server input guard, donation safety, logistics/auth/user routing, forecast evaluation, browser instrumentation, fixture setup, root scripts, App wrapper and progress reports. None removed. Exact paths are visible in the working diff.
+
+Reasons: close reproduced input/safety gaps, reduce actual N+1/CPU work, add recoverable UI failure handling and bound measured authentication bursts. Security: keep bcrypt-12, CSRF, ownership and rate limits; active verified donor required at handover. No schema/index/data migration or new dependency. No deployment environment changes; only isolated test configuration. Commands/results are in the linked test report: 173 backend, 52 frontend, 72 browser checks passed plus static/build checks.
+
+Independent review (same engineer, separate read-through, no external auditor): re-read the changed source and diff after test execution; checked unread actor/thread scope, Mongo ObjectId casting, donor revision guards/transaction rollback, admission finally-release/error propagation, unchanged forecast outputs, safe render fallback and browser observer initialization. No new high-severity issue identified in that diff. Do not interpret this as an independent third-party certification. Build-size warning, admin diagnostic CLS ~0.128, root dev advisories and staging/provider/device gaps remain disclosed. No speculative index or cache introduced.
+
+Manual verification: repeat real donor→direct pickup and donor→volunteer→recipient handovers, disable donor during a reservation, verify retry UI under sign-in bursts, read scoped chat after reassignment, test keyboard/assistive devices and collect representative mobile performance. Recommended next work: the already-authorized Phase 13 infrastructure/recovery work, then Phase 14 release review. No public release authorized.

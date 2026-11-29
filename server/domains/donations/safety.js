@@ -1,4 +1,6 @@
+const { activeAccount } = require('../../config/accountPolicy');
 const Organization = require('../../models/Organization');
+const User = require('../../models/User');
 const { HttpError } = require('../../utils/httpError');
 const { foodSafetyPolicy } = require('../../config/foodSafety');
 const rules = require('../../../shared/food-safety.json');
@@ -46,6 +48,13 @@ async function profileFor(owner, session) {
 }
 
 async function donorEligibility(donation, session, publishing, policy = foodSafetyPolicy()) {
+  const account = await User.findOne(activeAccount({ _id: donation.donor }), null, { session }).select('__v');
+  if (!account) throw new HttpError(409, 'The donor account is unavailable for food handover');
+  if (session) {
+    const guarded = await User.updateOne(activeAccount({ _id: account._id, __v: account.__v ?? { $exists: false } }),
+      { $inc: { __v: 1 } }, { session, timestamps: false });
+    if (guarded.matchedCount !== 1) throw new HttpError(409, 'The donor account changed. Try again.');
+  }
   const donor = await profileFor(donation.donor, session);
   if ((policy.requireVerifiedDonors || donation.organization || (donor && donor.type !== 'individual-donor')) &&
       (donor?.status !== 'verified' || (donation.organization && String(donor._id) !== String(donation.organization)))) {

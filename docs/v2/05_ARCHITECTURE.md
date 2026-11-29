@@ -70,3 +70,7 @@ For staging, repeat donor listing, recipient claim, pickup and completion, donor
 ## 2026-11-29 additive matching and analytics domains
 
 Phases 9–11 add modular matching and analytics domains while retaining this monolith, server authorization, notification transaction boundary, direct pickup and single-active courier assignment. Matching reuses food safety and atomic reservations; analytics reuses authoritative source aggregates and durable worker leases. No microservices, queue infrastructure replacement or warehouse was added. See 09_MATCHING_ENGINE.md, 10_FRONTEND_ARCHITECTURE.md, 11_ANALYTICS_ARCHITECTURE.md and 11_DATA_ENGINEERING.md for current boundaries and retention. Historical phase verification above remains historical.
+
+## 29 November 2026 operational follow-up
+
+Phase 12 adds scoped batched unread counts, active donor handover guards and bounded expensive account work. Phase 13 adds mounted secret files, explicit connection/request/shutdown limits, route-template structured logs, fixed process metrics and admin-only operations monitoring. See [current infrastructure](13_INFRASTRUCTURE.md), [monitoring](13_MONITORING.md) and [API specification](../api/openapi.yaml). The domain modular-monolith structure and direct pickup remain unchanged. Historical verification counts above are superseded by the final reports.

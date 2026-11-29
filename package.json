@@ -13,13 +13,17 @@
     "test": "jest --runInBand --detectOpenHandles",
     "test:client": "npm test --prefix client",
     "test:all": "npm test && npm run test:client",
-    "lint": "npm run lint --prefix client",
-    "check:server": "find server scripts -name \"*.js\" -not -path \"*/uploads/*\" -exec node --check {} +",
+    "lint": "npm run lint:server && npm run lint --prefix client",
+    "check:server": "node scripts/check-server-syntax.js",
     "admin:create": "node scripts/create-admin.js",
     "typecheck": "npm run typecheck --prefix client",
     "format": "npm run format --prefix client",
     "format:check": "npm run format:check --prefix client",
-    "test:browser": "node scripts/verify-browser.js"
+    "test:browser": "node scripts/verify-browser.js",
+    "test:coverage": "jest --runInBand --detectOpenHandles --coverage --coverageReporters=json-summary --coverageReporters=lcov --collectCoverageFrom=server/**/*.js --collectCoverageFrom=!server/test/**",
+    "test:load": "node scripts/benchmark-platform.js",
+    "lint:server": "./client/node_modules/.bin/eslint server scripts ops --max-warnings=0",
+    "test:production": "node scripts/verify-production.js"
   },
   "keywords": [
     "food-waste",
@@ -66,5 +70,10 @@
   },
   "engines": {
     "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "disablePostinstall": true
+    }
   }
 }

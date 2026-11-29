@@ -9,7 +9,6 @@ const Incident = require('../../models/Incident');
 const Job = require('../../models/BackgroundJob');
 const Recommendation = require('../../models/Recommendation');
 const { statusExpression } = require('../../utils/donationStatus');
-const { day } = require('./input');
 const aggregate = (model, pipeline) => model.aggregate(pipeline).option({ maxTimeMS: 5000 });
 const sum = condition => ({ $sum: { $cond: [condition, 1, 0] } });
 const object = rows => Object.fromEntries(rows.map(row => [row._id, row.count]));

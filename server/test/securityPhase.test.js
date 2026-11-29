@@ -8,9 +8,10 @@ const Session = require('../models/Session');
 const { tokenHash, accessSecret } = require('../config/security');
 const { sendAccountLink } = require('../services/emailService');
 const { processOne } = require('../jobs/queue');
+const { queueAccountLink } = require('../jobs/accountDelivery');
 const { origin, headers, cookie, authPost, adminCode } = require('./authFixtures');
 
-jest.mock('../services/emailService', () => ({ ...jest.requireActual('../services/emailService'), sendAccountLink: jest.fn().mockResolvedValue(true) }));
+jest.mock('../services/emailService', () => ({ ...jest.requireActual('../services/emailService'), emailConfigured: () => true, sendAccountLink: jest.fn().mockResolvedValue(true) }));
 
 const password = 'Test-only-password-123';
 const data = (email, role = 'donor') => ({ email, role, password, firstName: 'Test', lastName: 'Fixture' });
@@ -28,22 +29,26 @@ async function drain() {
   throw new Error('Fixture queue did not drain');
 }
 beforeAll(runtime.open);
+afterEach(() => { delete process.env.EMAIL_VERIFICATION_REQUIRED; });
 afterAll(async () => { await app.shutdown(); await runtime.close(); });
 
 test('verification and reset links are hashed, expire and are single use', async () => {
+  process.env.EMAIL_VERIFICATION_REQUIRED = 'true';
   const email = 'verification@example.com';
   const registered = await authPost(app, 'register').send(data(email)).expect(202);
   await drain();
   expect(registered.body.accessToken).toBeUndefined();
   await login(email).expect(401);
   const token = tokenFromMail(email, 'verify');
+  await queueAccountLink(email, 'reset');
+  await drain();
+  expect(sendAccountLink.mock.calls.some(([address, purpose]) => address === email && purpose === 'reset')).toBe(false);
   const unverified = await User.findOne({ email }).select('+verification');
   expect(unverified.verification.hash).toBe(tokenHash(token));
-  const verifiedPassword = 'Verified-fixture-pass-123';
-  await authPost(app, 'verify-email').send({ token, password: verifiedPassword }).expect(200);
-  await authPost(app, 'verify-email').send({ token, password: verifiedPassword }).expect(400);
-  await login(email).expect(401);
-  const actor = await login(email, { password: verifiedPassword }).expect(200);
+  await authPost(app, 'verify-email').send({ token, password: 'Wrong-test-password' }).expect(400);
+  await authPost(app, 'verify-email').send({ token, password }).expect(200);
+  await authPost(app, 'verify-email').send({ token, password }).expect(400);
+  const actor = await login(email).expect(200);
   const requests = await Promise.all([
     authPost(app, 'forgot-password').send({ email }),
     authPost(app, 'forgot-password').send({ email: 'unknown@example.com' })

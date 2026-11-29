@@ -143,8 +143,6 @@ test('login submits entered credentials', async () => {
 
 test('registration explains mismatched passwords inline without submitting', async () => {
   mockAuth.register = vi.fn(); renderRoute(<Register />);
-  fireEvent.change(screen.getByLabelText(/^first name/i), { target: { value: 'Asha' } });
-  fireEvent.change(screen.getByLabelText(/^last name/i), { target: { value: 'Patel' } });
   fireEvent.change(screen.getByLabelText(/^email/i), { target: { value: 'person@example.com' } });
   fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'Strong-password-123' } });
   fireEvent.change(screen.getByLabelText(/^confirm password/i), { target: { value: 'different-password' } });
@@ -175,4 +173,30 @@ test('editing a donation requires a final review before the server write', async
   fireEvent.click(screen.getByRole('button', { name: 'Confirm and save donation' }));
   expect(await screen.findByText('Controlled save failure')).toBeInTheDocument();
   expect(mockAuth.updateDonation).toHaveBeenCalledTimes(1);
+});
+
+test('the login form reveals an authenticator code only when administrator sign-in is selected', async () => {
+  mockAuth.login.mockResolvedValue({ success: false });
+  renderRoute(<Login />);
+  expect(screen.queryByLabelText(/^Authenticator code/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Administrator sign-in' }));
+  fireEvent.change(screen.getByLabelText(/^Authenticator code/), { target: { value: '123456' } });
+  fireEvent.change(screen.getByLabelText(/^Email or username/), { target: { value: 'operator@example.invalid' } });
+  fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'fixture-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in', exact: true }));
+  await waitFor(() => expect(mockAuth.login).toHaveBeenCalledWith('operator@example.invalid', 'fixture-password', '123456'));
+});
+
+test('signup submits both identifiers when the user chooses a second sign-in option', async () => {
+  mockAuth.register = vi.fn().mockResolvedValue({ success: false });
+  renderRoute(<Register />);
+  fireEvent.change(screen.getByLabelText(/^Email or username/), { target: { value: 'local-member' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add another sign-in option' }));
+  fireEvent.change(screen.getByLabelText('Optional email address'), { target: { value: 'member@example.invalid' } });
+  fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: 'fixture-password' } });
+  fireEvent.change(screen.getByLabelText(/^confirm password/i), { target: { value: 'fixture-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create Account' }));
+  await waitFor(() => expect(mockAuth.register).toHaveBeenCalledWith({
+    username: 'local-member', email: 'member@example.invalid', password: 'fixture-password', role: 'donor'
+  }));
 });

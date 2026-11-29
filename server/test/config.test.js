@@ -36,3 +36,13 @@ test('production requires a correctly formed evidence encryption key and validat
   expect(run({ FOODSHARE_VERIFICATION_DOCUMENT_KEY: key, FOODSHARE_REQUIRE_VERIFIED_DONORS: 'yes' }).status).toBe(1);
   expect(run({ FOODSHARE_VERIFICATION_DOCUMENT_KEY: key, FOODSHARE_MAX_PREPARED_HOURS: '16' }).status).toBe(0);
 });
+
+test('production entry fails closed without signing configuration and never loads the saved environment', () => {
+  const result = spawnSync(process.execPath, ['-e', "require('./server')"], {
+    cwd: require('path').join(__dirname, '../..'),
+    env: { PATH: process.env.PATH, NODE_ENV: 'production', CLIENT_URL: 'https://fixture.invalid', FOODSHARE_VERIFICATION_DOCUMENT_KEY: require('crypto').randomBytes(32).toString('hex') }, encoding: 'utf8'
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('JWT_SECRET must be a strong secret');
+  expect(result.stderr).not.toMatch(/mongodb\+srv|password=/);
+});

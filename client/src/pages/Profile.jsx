@@ -1,5 +1,6 @@
 import AppearancePreferences from '../components/AppearancePreferences';
 import DeviceSessions from '../components/DeviceSessions';
+import RecoveryEmail from '../components/RecoveryEmail';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -26,7 +27,6 @@ import {
 } from '@mui/material';
 import {
   Person as PersonIcon,
-  Email as EmailIcon,
   Phone as PhoneIcon,
   LocationOn as LocationIcon,
   Business as BusinessIcon,
@@ -252,20 +252,6 @@ const Profile = () => {
                       value={formData.profile.lastName}
                       onChange={(e) => handleInputChange('profile', 'lastName', e.target.value)}
                       disabled={!isEditing}
-                      required
-                    />
-                  </Grid>
-
-                  <Grid size={{ xs: 12 }} >
-                    <TextField
-                      fullWidth
-                      label="Email Address"
-                      value={user.email}
-                      disabled
-                      InputProps={{
-                        startAdornment: <EmailIcon sx={{ mr: 1, color: '#94a3b8', fontSize: 20 }} />,
-                      }}
-                      helperText="System email cannot be modified"
                     />
                   </Grid>
 
@@ -525,6 +511,7 @@ const Profile = () => {
       </Grid>
 
       <AppearancePreferences />
+      <RecoveryEmail key={user._id} user={user} />
       <DeviceSessions />
 
       {/* Save Button (Action Bar) */}

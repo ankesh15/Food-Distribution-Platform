@@ -1,3 +1,4 @@
+const { activeAccount } = require('../../config/accountPolicy');
 const Delivery = require('../../models/Delivery');
 const Event = require('../../models/DeliveryEvent');
 const Location = require('../../models/DeliveryLocation');
@@ -29,9 +30,8 @@ function ready(now = new Date()) {
 }
 
 async function handover(donation, recipient, session) {
-  const receiver = await User.findOne({ _id: recipient, role: { $in: ['recipient', 'admin'] },
-    isActive: true, isVerified: true }, null, { session }).select('_id');
-  const donor = await User.exists({ _id: donation.donor, isActive: true, isVerified: true }).session(session);
+  const receiver = await User.findOne(activeAccount({ _id: recipient, role: { $in: ['recipient', 'admin'] } }), null, { session }).select('_id');
+  const donor = await User.exists(activeAccount({ _id: donation.donor })).session(session);
   if (!receiver || !donor) throw new HttpError(409, 'Both donation participants must have active accounts');
   await checkHandover(donation, receiver, session);
 }

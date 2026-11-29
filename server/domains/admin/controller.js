@@ -31,6 +31,7 @@ const users = async (req, res) => {
         { 'profile.firstName': { $regex: escapeRegex(search), $options: 'i' } },
         { 'profile.lastName': { $regex: escapeRegex(search), $options: 'i' } },
         { email: { $regex: escapeRegex(search), $options: 'i' } },
+        { username: { $regex: escapeRegex(search), $options: 'i' } },
         { 'profile.organization': { $regex: escapeRegex(search), $options: 'i' } }
       ];
     }

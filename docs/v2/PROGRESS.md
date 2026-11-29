@@ -1,3 +1,43 @@
+# Current status · 29 November 2026
+
+Email or username registration and sign-in are implemented and locally verified. Normal signup creates a session without mandatory email verification or SMTP. Optional verified-email recovery and administrator MFA remain available. The existing MongoDB email index requires a reviewed migration before rollout. Backend190, frontend56 and browser72 checks passed, plus production no-SMTP and development capture/verification smoke. [Authentication guide and migration](AUTHENTICATION_SIMPLIFICATION.md)
+
+The completion entries below are historical. The existing public release gates still apply.
+
+---
+
+# Current final status · 29 November 2026
+
+**Phases 12, 13 and 14 local implementation, review and documentation are complete.** Final tests: 184 backend, 52 frontend, 72 browser checks; builds/lint/types/format/per-file syntax and actual development/production/recovery smoke pass. [Final report](FINAL_IMPLEMENTATION_REPORT.md), [tests](14_FINAL_TEST_REPORT.md), [release checklist](14_RELEASE_CHECKLIST.md).
+
+**Public deployment remains held.** Strict image gate retains 33 high package findings and one vendor-qualified critical alert; root development tree retains 18 moderate. Real provider/domain/device/assistive/offsite/key/alert/hosted-CI and sustained staging checks remain external launch gates. See the security report for evidence and qualification, not an assertion of exploitable application vulnerabilities. No production database, real provider send, paid resource, commit, push or deployment occurred. Existing saved environment and stopped demo data were preserved.
+
+Earlier checkpoints below are superseded historical entries. No new phase is authorized or started.
+
+---
+
+# Current checkpoint · 29 November 2026
+
+Phases 12 and 13 local implementation/review completed. Actual production reverse-proxy, database-outage, persistence and encrypted restore checks pass. Strict image scan retains 34 package alerts (33 high/one critical with vendor qualification); deployment is blocked. Phase 14 final audit/documentation and final combined verification are now active. No production database, live provider, paid resource or deployment used.
+
+---
+
+# Current checkpoint · 29 November 2026
+
+Phase 12 completed: 173 backend / 52 frontend / 72 browser checks passed. Six fixes and measured load/coverage evidence recorded in [report](12_IMPLEMENTATION_REPORT.md). Phase 13 infrastructure work now begins, then authorized Phase 14. No production database or real provider used. Existing demo containers remain stopped.
+
+---
+
+# Current work · Phases 12–14 · 29 November 2026
+
+The user authorized sequential testing/performance, infrastructure and final release review. Baseline is clean commit d5a321d on codex/foodshare-modernization. Production deployment and paid resources are not authorized. The external database in saved .env is not used. All work uses disposable fixtures; the earlier local demo containers remain stopped.
+
+Baseline verified: 162 backend tests with source coverage and 50 frontend tests passed; production baseline built. Confirmed P12-001: unsafe-key regex did not reject $/dot/bracket keys (7 regression failures before fix). Corrected and targeted verification in progress. P12-002: delivery board executes one unread count per row; replacing it with one scoped aggregation and measuring parity/latency. Coverage, load, browser measurements and independent review remain in progress. Phase 13 has not started.
+
+Older entries below are historical and superseded by this current work entry.
+
+---
+
 # Current development status · 29 November 2026
 
 **Phases 9, 10 and 11 are implemented and locally verified**, with explicit conditional deferrals and staging gates. The user authorized automatic sequential continuation, overriding the ordinary between-phase pause for these three phases only.

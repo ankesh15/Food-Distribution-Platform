@@ -5,7 +5,8 @@ export type AccountRole = "donor" | "recipient" | "volunteer" | "admin";
 
 export interface Account {
   _id: string;
-  email: string;
+  email?: string;
+  username?: string;
   role: AccountRole;
   isVerified: boolean;
   profile: {

@@ -9,8 +9,9 @@ function predict(method, history, trainingMean) {
 }
 function evaluate(method, train, actual) {
   const history = [...train], errors = [];
+  const trainingMean = mean(train);
   for (const value of actual) {
-    errors.push(value - predict(method, history, mean(train)));
+    errors.push(value - predict(method, history, trainingMean));
     history.push(value); // One-step evaluation: only already observed days become inputs.
   }
   return { mae: mean(errors.map(Math.abs)), rmse: Math.sqrt(mean(errors.map(value => value ** 2))), absoluteErrors: errors.map(Math.abs) };

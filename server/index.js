@@ -1,5 +1,9 @@
 const path = require('path');
-if (process.env.NODE_ENV !== 'test') require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+if (!['test', 'production'].includes(process.env.NODE_ENV)) require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+const { loadSecrets, runtime } = require('./config/runtime');
+loadSecrets();
+const limits = runtime();
+require('./config/accountPolicy').emailVerificationRequired();
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -19,6 +23,10 @@ foodSafetyPolicy();
 verificationDocumentKey();
 const app = express();
 const server = http.createServer(app);
+server.requestTimeout = limits.requestTimeout;
+server.headersTimeout = Math.min(limits.headersTimeout, limits.requestTimeout);
+server.keepAliveTimeout = 5000;
+server.maxRequestsPerSocket = 1000;
 let stopping = false;
 let starting;
 let shutdownTask;
@@ -58,7 +66,7 @@ const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeade
 app.use(['/api/auth/login', '/api/auth/register', '/api/users/password'], authLimiter);
 app.use('/api/auth/refresh', rateLimit({ windowMs: 60000, max: 120, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many session refresh requests. Try again later.' } }));
 const recoveryLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 12, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many account requests. Try again later.' } });
-app.use(['/api/auth/forgot-password', '/api/auth/resend-verification', '/api/auth/reset-password', '/api/auth/verify-email'], recoveryLimiter);
+app.use(['/api/auth/forgot-password', '/api/auth/resend-verification', '/api/auth/reset-password', '/api/auth/verify-email', '/api/auth/email'], recoveryLimiter);
 app.use('/api/', rateLimit({ windowMs: 15 * 60 * 1000, max: process.env.NODE_ENV === 'production' ? 600 : 2000, standardHeaders: true, legacyHeaders: false, message: { message: 'Too many requests. Please try again later.' } }));
 app.use(express.json({ limit: '256kb' }));
 app.use(express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 50 }));
@@ -66,7 +74,7 @@ function invalidKeys(value, depth = 0) {
   if (!value || typeof value !== 'object') return false;
   if (depth > 20) return true;
   return Object.entries(value).some(([key, child]) =>
-    /[.$[]]/.test(key) || ['__proto__', 'constructor', 'prototype'].includes(key) || invalidKeys(child, depth + 1));
+    /[.$[\]]/u.test(key) || ['__proto__', 'constructor', 'prototype'].includes(key) || invalidKeys(child, depth + 1));
 }
 app.use('/api/', (req, res, next) => {
   if (Array.isArray(req.body) || invalidKeys(req.body) || invalidKeys(req.query)) return res.status(400).json({ message: 'Invalid input structure' });
@@ -74,8 +82,18 @@ app.use('/api/', (req, res, next) => {
   next();
 });
 app.use('/uploads', helmet.crossOriginResourcePolicy({ policy: 'cross-origin' }), require('./routes/uploads'));
-app.get('/api/health', (req, res) => {
-  const ready = !stopping && mongoose.connection.readyState === 1;
+app.get('/api/health', async (req, res) => {
+  let ready = !stopping && mongoose.connection.readyState === 1;
+  if (ready) {
+    let timer;
+    try {
+      await Promise.race([
+        mongoose.connection.db.admin().command({ ping: 1, maxTimeMS: 1000 }),
+        new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error('Readiness deadline')), 1500); })
+      ]);
+    } catch { ready = false; }
+    finally { clearTimeout(timer); }
+  }
   res.status(ready ? 200 : 503).json({ status: ready ? 'OK' : 'degraded', database: ready ? 'connected' : 'unavailable', timestamp: new Date().toISOString() });
 });
 app.get('/api/live', (req, res) => res.json({ status: 'OK' }));
@@ -116,17 +134,17 @@ app.use(errorHandler);
 
 async function boot() {
   if (process.env.NODE_ENV === 'production') {
-    if (!require('./services/emailService').emailConfigured()) throw new Error('SMTP settings are required in production');
     if (!hasAdminKeys()) throw new Error('Administrator MFA configuration is required in production');
   }
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is required');
-  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000, socketTimeoutMS: 15000, maxPoolSize: limits.poolSize, waitQueueTimeoutMS: 5000 });
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
+  await require('./config/accountIndexes').checkAccountIndexes(mongoose.connection.db.collection('users'));
   if (stopping) return;
   await new Promise((resolve, reject) => {
     const onError = error => reject(error);
     server.once('error', onError);
-    server.listen(process.env.PORT || 5000, () => {
+    server.listen(runtime().port, () => {
       server.off('error', onError);
       resolve();
     });
@@ -170,7 +188,7 @@ if (require.main === module) {
     const timer = setTimeout(() => {
       writeLog('error', 'server_shutdown_timeout');
       process.exit(1);
-    }, 10000);
+    }, limits.shutdownTimeout);
     timer.unref();
     shutdown().then(() => writeLog('info', 'server_stopped')).catch(error => {
       writeLog('error', 'server_shutdown_failed', { error: errorName(error) });

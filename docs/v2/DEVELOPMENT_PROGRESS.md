@@ -208,3 +208,47 @@ This report records completed phases in chronological order. See the [repository
 The earlier partial checkpoints remain preserved as history. The user-authorized sequential implementation is finished with the conditional limitations documented, and the working tree remains uncommitted for review.
 
 Final responsive follow-up also verified keyboard skip activation, visible control bounds at 320px, and tile-specific origin-only referrer behavior. Narrow navigation/filter and donor tag/review controls were corrected and the production build, frontend regression, browser suite and Docker build repeated successfully.
+
+## 2026-11-29 · Phase 12 completed
+
+Six confirmed input/safety/performance/resilience findings fixed; eight reports and six evidence artifacts created. App/domain/UI/test/script files changed; none removed. Reasons/security: actual unsafe-key rejection, active donor safety guard, bounded bcrypt admission, scoped batch unread counts and safe error recovery. No schema migration, dependency or deployed environment changes. Isolated coverage/load/browser/forecast, lint/type/format/syntax/build/audits/diff commands executed: 173 backend, 52 frontend and 72 browser checks pass; source lines 91.15%, branches 77.2%. Earlier red tests and restricted listener failure are recorded in 12_TEST_REPORT.md. Remaining dev advisories, bundle warning, admin layout shift and live provider/device/staging verification disclosed. Manual steps and exact inventory are in 12_IMPLEMENTATION_REPORT.md. Automatically continue to user-authorized Phase 13; no deployment.
+
+## 2026-11-29 · Phase 13 implementation/review completed
+
+Deployment/recovery configuration, mounted secrets, resource limits, protected monitoring/log redaction, backend lint and CI gates implemented; nine reports and verification evidence created. Inventory/reasons/security/environment/commands are in 13_IMPLEMENTATION_REPORT.md. No schema/data migration or runtime dependency added; no files or user changes discarded. Earlier 179-test backend suite and frontend52/static/build pass; current targeted recovery tests and actual production proxy/storage/outage/restore exercise pass, with final combined reruns in Phase 14. Reproduced zero-record restore and output-preservation defects fixed and covered. Compatible image hardening reduces scan49→34 package findings; strict security gate remains red pending vendor/risk review, not suppressed. Default build-network timeouts required a local host-network build workaround; runtime isolation retained. Manual staging/provider/device/alert/offsite/key-recovery gates remain. Automatically proceed to authorized Phase 14; no production deployment.
+
+## 2026-11-29 · Phase 14 completed; Phases 12–14 local work finished
+
+| Required item | Final result |
+| --- | --- |
+| Problems discovered | Final review reproduced mounted-secret incompatibility in admin provisioning and a syntax command that checked only the first file. Recovery development exposed incompatible tooling/zero-record restores and output ownership. Six earlier input/safety/performance/resilience findings were fixed. |
+| Changes implemented | Focused regressions/fixes, bounded resources and measured unread/forecast/pool work; secure Compose/Caddy/persistence/logging/monitoring/recovery and CI; professional current documentation, feature/risk/release matrices and learning material. |
+| Files created/modified/removed | Eight Phase 12, nine Phase 13 and six final reports, three learning docs, evidence JSON and implementation/config/test files; exact paths/status in docs/verification/14-file-inventory.json. None removed. AGENTS preserved unchanged. |
+| Reasons | Replace reproduced false/silent outcomes with guarded state, actual measurements and recoverable/observable operations while retaining existing MERN workflows and direct pickup. |
+| Security implications | Existing MFA/JWT/session/CSRF/ownership/upload/socket rules retained; real unsafe-key rejection, live donor guard, bounded bcrypt, mounted secrets, safe logs and authenticated empty-target recovery. No real secret/data/message exposed or used. |
+| Database migration requirements | None in these phases. No new index, schema rewrite or production data change; legacy policy and key rotations need separate approved review. |
+| Environment changes | Optional *_FILE mounts, pool/request/header/shutdown bounds, explicit development/production Compose files, separate backup key/URI settings and optional local admin MFA override. Saved .env untouched. |
+| Commands executed | npm ci/offline recovery, test:coverage/test:client, lint/type/format/per-file syntax/build/browser/load/forecast/audits; Docker/Compose builds/config/development/production/recovery; redacted Gitleaks/strict Trivy; API refs/doc links/source inventory/diff checks. Exact commands and failed attempts in 14_FINAL_TEST_REPORT.md. |
+| Actual tests | 184 backend/18 suites, 52 frontend/12 suites and 72 browser combinations pass, with static/build/container/proxy/outage/recovery checks. Quantitative coverage is server-only; exact latest values in verification/14-coverage.json. No skips/disabled controls. |
+| Remaining blockers | Strict container findings (33 high package entries and vendor-qualified critical zlib alert); root dev18 moderate; hosted CI/CodeQL and real provider/domain/MFA/device/assistive/offsite/key/alert/sustained-load acceptance. Single-instance boundary and frontend bundle/diagnostic CLS limits remain. |
+| Manual verification | Complete 14_RELEASE_CHECKLIST.md with responsible operators; compare source records and reports, real consented handovers, SMTP/routing, assistive devices, alert failures and off-host key recovery. |
+| Recommended next phase | None created or automatically started. Perform documented release-gate remediation and approved staging/deployment only after user authorization. |
+
+Final verdict: locally implemented and verified within the stated scope; public production release is held. No commit, push, paid service or production deployment was performed. All earlier checkpoints remain historical; this is the completion entry.
+
+Final privacy/integration follow-up: P14-003 reproduced Caddy error-log query leakage during an upstream outage; request/address filtering fixes it, with a positive error-record control and no disabled error logging. Local SMTP capture is exercised through actual registration, plain-text verification, replay rejection and separate login. Development tooling is packaged and optional local MFA enrollment documented. These checks extend the completed verification scope; no new phase or public deployment was started.
+
+Mounted-volume follow-up P14-004 is fixed: restore preserves an existing empty destination and its inode/permissions, rejects links/nonempty paths, and the actual integration restores at the volume root. Final complete backend rerun: **184 passed / 18 suites**, frontend52 and browser72 remain verified, final static checks pass. Post-restore security-state/TTL/key review is an explicit real cutover gate, not performed automatically. No further phase or deployment started.
+
+## 2026-11-29 · Email or username authentication
+
+| Required item | Result |
+| --- | --- |
+| Problems discovered | Required email storage, SMTP startup and email verification coupled normal authentication and domain workflows to mail delivery. Volunteer signup also exposed a redirect race during browser verification. |
+| Changes implemented | Username, email or both for signup and login, automatic normal signup session, optional recovery email and verification, unified credential forms and independent organization/volunteer onboarding. |
+| Files | Added account policy and index modules, identifier validation, migration script, auth regression suite, shared identifier rules, two React form components, optional SMTP Compose example and current reports/evidence. Updated the app, server, workflow, test and documentation files listed in AUTHENTICATION_SIMPLIFICATION.md. No files removed. |
+| Reasons and security | Mailbox ownership now governs recovery eligibility, while normal access retains existing password, session and role controls. Verify a mailbox with an emailed token and the existing password. Administrator MFA, disabled accounts and organization/volunteer review remain enforced. |
+| Migration and settings | Existing full email index requires reviewed replacement before rollout. Disposable rehearsal passed and preserved user records. Default EMAIL_VERIFICATION_REQUIRED=false. SMTP and its secret mount are optional. No production database or deployment was used. |
+| Commands and actual results | npm test, test:client, build, lint, typecheck, format:check, check:server, test:browser, Docker builds, production/development smoke, Compose config, OpenAPI reference and diff checks. Passed 190 backend, 56 frontend and 72 browser checks. Production without SMTP and captured optional development mail passed. Full commands and limits are in the authentication guide. |
+| Remaining and manual verification | Rehearse the migration against a restored deployment backup, verify aliases and login state, and test approved SMTP if enabling recovery. Existing public release gates remain in effect. |
+| Next phase | None. |

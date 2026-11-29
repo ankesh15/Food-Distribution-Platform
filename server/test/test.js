@@ -5,7 +5,6 @@ const mongoose = require('mongoose');
 const runtime = require('./runtime');
 
 const app = require('../index');
-const User = require('../models/User');
 const Donation = require('../models/Donation');
 
 describe('Food Distribution Platform — Comprehensive Integration & Regression Tests', () => {
@@ -76,15 +75,15 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
           organization: 'Community Market',
           phone: '+15551234567'
         })
-        .expect(202);
+        .expect(201);
 
-      expect(res.body.accessToken).toBeUndefined();
+      expect(res.body.accessToken).toEqual(expect.any(String));
       const actor = await verifiedLogin(app, donorEmail, 'Password123!');
       expect(actor.user.role).toBe('donor');
       donorToken = actor.accessToken;
     });
 
-    it('POST /api/auth/register returns the same response for duplicate email', async () => {
+    it('POST /api/auth/register rejects duplicate email', async () => {
       const res = await request(app)
         .post('/api/auth/register').set(headers)
         .send({
@@ -94,9 +93,9 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
           lastName: 'Donor',
           role: 'donor'
         })
-        .expect(202);
+        .expect(409);
 
-      expect(res.body.message).toMatch(/If verification is needed/i);
+      expect(res.body.message).toBe('That sign-in identifier is unavailable');
     });
 
     it('POST /api/auth/register registers two recipient users for concurrency tests', async () => {
@@ -111,7 +110,7 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
           organization: 'Shelter Alpha',
           phone: '+15559876543'
         })
-        .expect(202);
+        .expect(201);
 
       recipientToken1 = (await verifiedLogin(app, recipientEmail1, 'Password123!')).accessToken;
 
@@ -126,7 +125,7 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
           organization: 'Pantry Beta',
           phone: '+15558765432'
         })
-        .expect(202);
+        .expect(201);
 
       recipientToken2 = (await verifiedLogin(app, recipientEmail2, 'Password123!')).accessToken;
     });

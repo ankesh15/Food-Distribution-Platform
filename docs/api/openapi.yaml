@@ -5,6 +5,8 @@ info:
   description: Existing MERN API. Success responses retain resource-specific JSON. Errors normally use
     a message and optional validation errors. Authorization considers account role and resource ownership.
     JSON request bodies are subject to a 256 KiB limit. Password limits apply to UTF-8 bytes.
+    Expensive account operations may return 503 with Retry-After 2 when the four-slot work budget is full.
+    Readiness checks the database; worker readiness is available to administrators separately.
 servers:
 - url: /
 paths:
@@ -107,9 +109,10 @@ paths:
       operationId: register
       tags:
       - Auth
-      summary: Request registration and email verification
-      description: Registration replies generically for existing accounts. Public registration accepts
-        donor and recipient.
+      summary: Register and establish a device session
+      description: Provide an email, a username, or both. Public roles are donor, recipient (including
+        NGOs), and volunteer. Default registration returns a session immediately. A deployment enforcing
+        email verification requires an email and returns 202 until the address is verified.
       security:
       - csrfHeader: []
       parameters:
@@ -121,14 +124,33 @@ paths:
             schema:
               $ref: '#/components/schemas/Registration'
             example:
-              email: member@example.invalid
+              username: alex-sample
               password: sample-password-only
               role: donor
-              firstName: Alex
-              lastName: Sample
       responses:
+        '503':
+          description: Account work budget is full. Retry after the stated delay; this is not a completed account operation.
+          headers:
+            Retry-After:
+              schema: {type: integer, const: 2}
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: {type: string}
+        '201':
+          description: Created an account and an authenticated session.
+          headers:
+            Set-Cookie:
+              description: Browser-managed HttpOnly refresh cookie.
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
         '202':
-          description: Request registration and email verification
+          description: Account created and verification required by deployment policy.
           headers:
             X-Request-Id:
               $ref: '#/components/headers/RequestId'
@@ -137,11 +159,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Message'
               example:
-                message: If verification is needed, a link will be sent to that address.
+                message: Account created. Verify your email before signing in. You can request a new link if needed.
         '400':
           $ref: '#/components/responses/Error400'
         '403':
           $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
         '413':
           $ref: '#/components/responses/Error413'
         '429':
@@ -154,8 +178,8 @@ paths:
       tags:
       - Auth
       summary: Sign in and establish a device session
-      description: Accounts must be verified and active. Administrators also provide a six-digit authenticator
-        code.
+      description: Active normal accounts sign in by normalized email or username. Administrators still require
+        a verified account and six-digit authenticator code. Strict deployments also require verification for normal accounts.
       security:
       - csrfHeader: []
       parameters:
@@ -167,9 +191,20 @@ paths:
             schema:
               $ref: '#/components/schemas/Credentials'
             example:
-              email: member@example.invalid
+              identifier: alex-sample
               password: sample-password-only
       responses:
+        '503':
+          description: Account work budget is full. Retry after the stated delay; this is not a completed account operation.
+          headers:
+            Retry-After:
+              schema: {type: integer, const: 2}
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: {type: string}
         '200':
           description: Sign in and establish a device session
           headers:
@@ -423,7 +458,7 @@ paths:
       tags:
       - Auth
       summary: Request a password reset link
-      description: The response has the same shape for known and unknown addresses.
+      description: A verified email and configured mail worker are required for a message. The response is generic for all valid addresses.
       security:
       - csrfHeader: []
       parameters:
@@ -456,14 +491,58 @@ paths:
           $ref: '#/components/responses/Error429'
         '500':
           $ref: '#/components/responses/Error500'
+  /api/auth/email:
+    post:
+      operationId: addRecoveryEmail
+      tags: [Auth]
+      summary: Add a recovery email once or request verification of the current address
+      x-roles: [donor, recipient, volunteer]
+      security:
+      - bearerAuth: []
+        csrfHeader: []
+      parameters:
+      - $ref: '#/components/parameters/Origin'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email, maxLength: 254}
+                password: {type: string, minLength: 1, maxLength: 72}
+      responses:
+        '200':
+          description: Address saved or already present. The flag indicates whether a request was queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email, verificationRequested]
+                properties:
+                  email: {type: string, format: email}
+                  verificationRequested: {type: boolean}
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          description: Account work budget is full. Retry after the delay in Retry-After.
   /api/auth/verify-email:
     post:
       operationId: verifyEmail
       tags:
       - Auth
-      summary: Verify email and choose a password
-      description: Use a single-use credential issued by email. Invalid, expired or consumed credentials
-        return 400.
+      summary: Verify email with your current password
+      description: Use the single-use emailed credential and the current account password. Verification leaves the
+        login password unchanged. Invalid, expired or consumed credentials return 400.
       security:
       - csrfHeader: []
       parameters:
@@ -473,10 +552,21 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AccountLinkInput'
+              $ref: '#/components/schemas/EmailVerificationInput'
       responses:
+        '503':
+          description: Account work budget is full. Retry after the stated delay; this is not a completed account operation.
+          headers:
+            Retry-After:
+              schema: {type: integer, const: 2}
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: {type: string}
         '200':
-          description: Verify email and choose a password
+          description: Verify email with your current password
           headers:
             X-Request-Id:
               $ref: '#/components/headers/RequestId'
@@ -513,6 +603,17 @@ paths:
             schema:
               $ref: '#/components/schemas/AccountLinkInput'
       responses:
+        '503':
+          description: Account work budget is full. Retry after the stated delay; this is not a completed account operation.
+          headers:
+            Retry-After:
+              schema: {type: integer, const: 2}
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: {type: string}
         '200':
           description: Reset a password and revoke old sessions
           headers:
@@ -772,6 +873,17 @@ paths:
               - currentPassword
               - newPassword
       responses:
+        '503':
+          description: Account work budget is full. Retry after the stated delay; this is not a completed account operation.
+          headers:
+            Retry-After:
+              schema: {type: integer, const: 2}
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: {type: string}
         '200':
           description: Change your password and revoke sessions
           headers:
@@ -2288,6 +2400,48 @@ paths:
                         required:
                         - accepted
                         - notAccepted
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/admin/operations:
+    get:
+      operationId: getOperationsSnapshot
+      tags: [Admin]
+      summary: Process, socket, worker and queue monitoring without private payloads
+      security:
+      - bearerAuth: []
+      x-roles: [admin]
+      responses:
+        '200':
+          description: Process-local counters reset on restart; duration buckets are noncumulative. CPU values are cumulative microseconds. No individual messages or locations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [runtime, worker, queue, activeSockets, accountWork]
+                properties:
+                  runtime:
+                    type: object
+                    description: Fixed request/error/duration buckets, uptime, memory, CPU and provider event counters.
+                  worker:
+                    type: object
+                    description: enabled, running, lastPollAt (nullable ISO timestamp).
+                  queue:
+                    type: object
+                    description: pending, running, failed, overdue, expiredLeases and oldestReadyAgeSeconds.
+                  activeSockets:
+                    type: integer
+                    minimum: 0
+                  accountWork:
+                    type: object
+                    properties:
+                      active: {type: integer, minimum: 0}
+                      limit: {type: integer, const: 4}
         '401':
           $ref: '#/components/responses/Error401'
         '403':
@@ -5963,6 +6117,9 @@ components:
         email:
           type: string
           format: email
+        username:
+          type: string
+          pattern: '^[a-z0-9][a-z0-9_.-]{2,31}$'
         role:
           type: string
           enum:
@@ -6010,6 +6167,7 @@ components:
           type: boolean
         isVerified:
           type: boolean
+          description: Email ownership, separate from organization or volunteer approval.
         lastLogin:
           type: string
           format: date-time
@@ -6067,7 +6225,20 @@ components:
       - current
     Credentials:
       type: object
+      oneOf:
+      - required: [identifier]
+      - required: [email]
+      - required: [username]
       properties:
+        identifier:
+          type: string
+          minLength: 1
+          maxLength: 254
+          description: Email address or username. Use one identifier field per request.
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
         email:
           type: string
           format: email
@@ -6081,11 +6252,16 @@ components:
           pattern: ^\d{6}$
           description: Required for administrator sign-in.
       required:
-      - email
       - password
     Registration:
       type: object
+      anyOf:
+      - required: [email]
+      - required: [username]
       properties:
+        username:
+          type: string
+          pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]{2,31}$'
         email:
           type: string
           format: email
@@ -6096,6 +6272,7 @@ components:
           maxLength: 72
         role:
           type: string
+          default: donor
           enum:
           - donor
           - recipient
@@ -6118,11 +6295,7 @@ components:
           type: string
           maxLength: 200
       required:
-      - email
       - password
-      - role
-      - firstName
-      - lastName
     EmailInput:
       type: object
       properties:
@@ -6132,6 +6305,16 @@ components:
           maxLength: 254
       required:
       - email
+    EmailVerificationInput:
+      type: object
+      required: [token, password]
+      properties:
+        token: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+          description: Current account password.
     AccountLinkInput:
       type: object
       properties:

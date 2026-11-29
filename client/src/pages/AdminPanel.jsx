@@ -121,7 +121,7 @@ export default function AdminPanel() {
       <TableContainer><Table size="small"><TableHead><TableRow>{labels.map(label => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead>
         <TableBody>
           {usersTab ? rows.map(member => <TableRow key={member._id}>
-            <TableCell><Typography fontWeight={700}>{member.profile.firstName} {member.profile.lastName}</Typography><Typography variant="caption">{member.email}</Typography></TableCell>
+            <TableCell><Typography fontWeight={700}>{member.profile.firstName} {member.profile.lastName}</Typography><Typography variant="caption">{member.email || member.username}</Typography></TableCell>
             <TableCell>{member.role}</TableCell><TableCell>{member.isActive ? 'Active' : 'Deactivated'}</TableCell>
             <TableCell><Button color={member.isActive ? 'error' : 'primary'} disabled={busy || member.role === 'admin'} onClick={() => {
               if (window.confirm(`${member.isActive ? 'Deactivate' : 'Activate'} this account? Its existing sessions will be revoked.`)) mutate('patch', `/admin/users/${member._id}/status`, { isActive: !member.isActive });

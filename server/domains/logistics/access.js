@@ -1,3 +1,4 @@
+const { activeAccount } = require('../../config/accountPolicy');
 const Delivery = require('../../models/Delivery');
 const Donation = require('../../models/Donation');
 const Organization = require('../../models/Organization');
@@ -24,17 +25,17 @@ async function approvedVolunteer(id, session, guard = false) {
   const [profile, owner] = await (session ? (async () => {
     // MongoDB sessions execute their operations sequentially.
     const profile = await Organization.findOne({ owner: id, type: 'individual-volunteer', status: 'verified' }, null, { session }).select('__v');
-    const owner = await User.findOne({ _id: id, role: 'volunteer', isActive: true, isVerified: true }, null, { session }).select('__v');
+    const owner = await User.findOne(activeAccount({ _id: id, role: 'volunteer' }), null, { session }).select('__v');
     return [profile, owner];
   })() : Promise.all([
     Organization.exists({ owner: id, type: 'individual-volunteer', status: 'verified' }),
-    User.exists({ _id: id, role: 'volunteer', isActive: true, isVerified: true })
+    User.exists(activeAccount({ _id: id, role: 'volunteer' }))
   ]));
   if (!profile || !owner) return false;
   if (guard && session) {
     const reviews = await Organization.updateOne({ _id: profile._id, __v: profile.__v, status: 'verified' },
       { $inc: { __v: 1 } }, { session, timestamps: false });
-    const account = await User.updateOne({ _id: id, __v: owner.__v, isActive: true },
+    const account = await User.updateOne(activeAccount({ _id: id, __v: owner.__v, role: 'volunteer' }),
       { $inc: { __v: 1 } }, { session, timestamps: false });
     return reviews.matchedCount === 1 && account.matchedCount === 1;
   }

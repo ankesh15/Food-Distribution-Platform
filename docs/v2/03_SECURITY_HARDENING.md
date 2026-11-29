@@ -1,5 +1,7 @@
 # FoodShare Phase 3 security hardening
 
+The registration and verification requirements below describe Phase 3. Current signup, recovery, configuration and index migration are documented separately. [Current authentication guide](AUTHENTICATION_SIMPLIFICATION.md)
+
 28 November 2026. Implemented the authentication, privacy and application controls below against the existing Express, React and MongoDB architecture. The [threat model](03_THREAT_MODEL.md) records the endpoint authorization review and remaining assumptions.
 
 ## Controls and changes

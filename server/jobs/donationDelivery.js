@@ -1,3 +1,4 @@
+const { activeAccount } = require('../config/accountPolicy');
 const Donation = require('../models/Donation');
 const User = require('../models/User');
 const { publicLocation } = require('../utils/locationPrivacy');
@@ -59,13 +60,13 @@ function near(donation, recipient) {
 async function listingFanout(job, clock) {
   const donation = await Donation.findOne({ _id: job.donation, safetyHold: { $exists: false } });
   if (!donation || effectiveStatus(donation, clock()) !== 'available' || !point(donation.location?.coordinates?.coordinates)) return 'skipped';
-  const recipients = User.find({ role: 'recipient', isActive: true, isVerified: true, 'preferences.nearbyDonationAlerts': true })
-    .select('role profile.location preferences').lean().cursor({ batchSize: 100 });
+  const recipients = User.find(activeAccount({ role: 'recipient', 'preferences.nearbyDonationAlerts': true }))
+    .select('role email isVerified profile.location preferences').lean().cursor({ batchSize: 100 });
   for await (const recipient of recipients) {
     if (!near(donation, recipient)) continue;
     const options = { donation: donation._id, user: recipient._id, deadline: deadlineOf(donation), event: 'nearby' };
     await enqueue({ ...options, key: keyFor('inbox-nearby', donation._id, recipient._id), kind: 'inbox' });
-    if (recipient.preferences?.emailNotifications !== false) {
+    if (recipient.email && recipient.isVerified && recipient.preferences?.emailNotifications !== false) {
       await enqueue({ ...options, key: keyFor('nearby-email', donation._id, recipient._id), kind: 'nearby-email' });
     }
   }
@@ -94,7 +95,7 @@ function eligible(event, donation, user, now) {
 async function context(job, clock, event) {
   const [donation, user] = await Promise.all([
     Donation.findOne({ _id: job.donation, safetyHold: { $exists: false } }).select('+delivery'),
-    User.findOne({ _id: job.user, isVerified: true, isActive: true }).select('role email profile.location profile.phone preferences')
+    User.findOne(activeAccount({ _id: job.user })).select('role email isVerified profile.location profile.phone preferences')
   ]);
   if (!donation || !user || !eligible(event, donation, user, clock())) return null;
   return { donation, user };
@@ -124,7 +125,7 @@ async function sendProvider(job, clock) {
   const target = await context(job, clock, event);
   if (!target) return 'skipped';
   const { user } = target;
-  if (sms ? user.preferences?.smsNotifications !== true || !user.profile?.phone : user.preferences?.emailNotifications === false) return 'skipped';
+  if (sms ? user.preferences?.smsNotifications !== true || !user.profile?.phone : !user.email || !user.isVerified || user.preferences?.emailNotifications === false) return 'skipped';
   if (!await providers[job.kind](target, job._id)) {
     // Optional, unconfigured channels do not produce a retry backlog.
     const configured = sms

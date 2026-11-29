@@ -1,3 +1,4 @@
+import AppErrorBoundary from './components/AppErrorBoundary';
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
@@ -39,7 +40,7 @@ const DeliveryDashboard = lazy(() => import('./pages/logistics/DeliveryDashboard
 const DeliveryDetail = lazy(() => import('./pages/logistics/DeliveryDetail'));
 
 // A wrapper that handles conditional layout based on auth status
-const LayoutWrapper = ({ children, isPublicOnly }) => {
+const LayoutWrapper = ({ children, isPublicOnly, isSignup }) => {
   const { user, loading, sessionNotice, sessionExit, clearSessionExit } = useAuth();
   const location = useLocation();
 
@@ -65,7 +66,7 @@ const LayoutWrapper = ({ children, isPublicOnly }) => {
     return <Navigate to={returnDestination(location.state?.from)} replace />;
   }
 
-  if (user) {
+  if (user && !isSignup) {
     return <DashboardLayout>{children}</DashboardLayout>;
   }
 
@@ -85,7 +86,7 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline /><a className="skip-link" href="#main-content">Skip to content</a>
-      <AuthProvider>
+      <AppErrorBoundary><AuthProvider>
         <NotificationProvider>
           <TrackingProvider>
             <Router>
@@ -93,7 +94,7 @@ function App() {
                 {/* Public Marketing Routes */}
                 <Route path="/" element={<LayoutWrapper isPublicOnly><Home /></LayoutWrapper>} />
                 <Route path="/login" element={<LayoutWrapper isPublicOnly><Login /></LayoutWrapper>} />
-                <Route path="/register" element={<LayoutWrapper isPublicOnly><Register /></LayoutWrapper>} />
+                <Route path="/register" element={<LayoutWrapper isSignup><Register /></LayoutWrapper>} />
 
                 {['verify-email', 'resend-verification', 'forgot-password', 'reset-password'].map(action =>
                   <Route key={action} path={`/${action}`} element={<LayoutWrapper><AccountSecurity key={action} action={action} /></LayoutWrapper>} />)}
@@ -195,7 +196,7 @@ function App() {
             </Router>
           </TrackingProvider>
         </NotificationProvider>
-      </AuthProvider>
+      </AuthProvider></AppErrorBoundary>
     </ThemeProvider>
   );
 }

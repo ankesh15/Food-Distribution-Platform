@@ -147,8 +147,8 @@ test('verification and recovery retry the same link with encrypted queue input a
   const token = new URLSearchParams(new URL(sendAccountLink.mock.calls[0][2]).hash.slice(1)).get('token');
   expect((await User.findById(account.id).select('+verification')).verification.hash).toEqual(tokenHash(token));
   expect((await BackgroundJob.findById(verification._id).select('+sealedEmail')).sealedEmail).toBeUndefined();
-  expect(await verifyEmail(token, 'Verified-test-password')).toBeTruthy();
-  expect(await verifyEmail(token, 'Verified-test-password')).toBeNull();
+  expect(await verifyEmail(token, 'Test-only-password')).toBeTruthy();
+  expect(await verifyEmail(token, 'Test-only-password')).toBeNull();
 
   sendAccountLink.mockReset().mockResolvedValue(false);
   await queueAccountLink(email, 'reset');
