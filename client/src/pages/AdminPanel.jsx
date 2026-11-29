@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Alert, Box, Typography, Stack, Button, Card, CardContent, Grid, Tabs, Tab, Table, TableContainer, TableHead, TableBody, TableRow, TableCell, TextField, MenuItem, Pagination } from '@mui/material';
 import { useAuth, apiError } from '../context/AuthContext';
 import PageFeedback from '../components/PageFeedback';
+import OperationsHealth from '../components/OperationsHealth';
 import StatusChip, { donationStatuses, statusLabel } from '../components/StatusChip';
 import useLatestRequest from '../useLatestRequest';
 
@@ -95,6 +96,7 @@ export default function AdminPanel() {
         ['Members', stats.totalUsers], ['Active accounts', stats.activeUsers], ['Donations', stats.totalDonations], ['Completed', stats.completedDonations]
       ].map(([label, value]) => <Grid key={label} size={{ xs: 6, md: 3 }}><Card><CardContent><Typography color="text.secondary">{label}</Typography><Typography variant="h2">{value}</Typography></CardContent></Card></Grid>)}
     </Grid>}
+    <OperationsHealth />
     <Tabs value={tab} onChange={(event, value) => { setTab(value); setPage(1); setActionError(''); }} sx={{ mb: 2 }} aria-label="Administration sections">
       <Tab label="User accounts" /><Tab label="Donation listings" />
     </Tabs>

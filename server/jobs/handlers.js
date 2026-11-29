@@ -13,6 +13,7 @@ function createHandlers(io) {
       await expireUnavailable(io, clock());
     },
     retention: maintainRetention,
+    'analytics-maintenance': () => require('../domains/analytics/events').reconcile(),
     inbox: (job, clock) => sendInbox(job, clock, io),
     'workflow-inbox': (job, clock) => retryWorkflowInbox(job, clock, io)
   };

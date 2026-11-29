@@ -2,9 +2,9 @@ openapi: 3.1.1
 info:
   title: FoodShare HTTP API
   version: 1.0.0
-  description: Existing MERN API. Success responses retain resource-specific JSON. Errors normally use a message
-    and optional validation errors. Authorization considers account role and resource ownership. JSON request
-    bodies are subject to a 256 KiB limit. Password limits apply to UTF-8 bytes.
+  description: Existing MERN API. Success responses retain resource-specific JSON. Errors normally use
+    a message and optional validation errors. Authorization considers account role and resource ownership.
+    JSON request bodies are subject to a 256 KiB limit. Password limits apply to UTF-8 bytes.
 servers:
 - url: /
 paths:
@@ -108,8 +108,8 @@ paths:
       tags:
       - Auth
       summary: Request registration and email verification
-      description: Registration replies generically for existing accounts. Public registration accepts donor and
-        recipient.
+      description: Registration replies generically for existing accounts. Public registration accepts
+        donor and recipient.
       security:
       - csrfHeader: []
       parameters:
@@ -247,7 +247,8 @@ paths:
       tags:
       - Auth
       summary: Sign out the current device
-      description: The server uses the refresh cookie when present. The operation is idempotent after logout.
+      description: The server uses the refresh cookie when present. The operation is idempotent after
+        logout.
       security:
       - csrfHeader: []
       parameters:
@@ -309,7 +310,7 @@ paths:
       operationId: listSessions
       tags:
       - Auth
-      summary: List the account’s active devices
+      summary: "List the account\u2019s active devices"
       security:
       - bearerAuth: []
       x-roles:
@@ -318,7 +319,7 @@ paths:
       - admin
       responses:
         '200':
-          description: List the account’s active devices
+          description: "List the account\u2019s active devices"
           headers:
             X-Request-Id:
               $ref: '#/components/headers/RequestId'
@@ -461,8 +462,8 @@ paths:
       tags:
       - Auth
       summary: Verify email and choose a password
-      description: Use a single-use credential issued by email. Invalid, expired or consumed credentials return
-        400.
+      description: Use a single-use credential issued by email. Invalid, expired or consumed credentials
+        return 400.
       security:
       - csrfHeader: []
       parameters:
@@ -499,8 +500,8 @@ paths:
       tags:
       - Auth
       summary: Reset a password and revoke old sessions
-      description: Use a single-use credential issued by email. Invalid, expired or consumed credentials return
-        400.
+      description: Use a single-use credential issued by email. Invalid, expired or consumed credentials
+        return 400.
       security:
       - csrfHeader: []
       parameters:
@@ -645,7 +646,8 @@ paths:
       tags:
       - Users
       summary: Update your profile and preferences
-      description: Accepts the flat profile fields or a nested profile. Server-managed account fields are ignored.
+      description: Accepts the flat profile fields or a nested profile. Server-managed account fields
+        are ignored.
       security:
       - bearerAuth: []
       x-roles:
@@ -1061,6 +1063,30 @@ paths:
       - $ref: '#/components/parameters/Latitude'
       - $ref: '#/components/parameters/Longitude'
       - $ref: '#/components/parameters/Radius'
+      - name: west
+        in: query
+        schema:
+          type: number
+        description: All four ordered bounds required together. Applied to coarse public points; antimeridian
+          crossing unsupported.
+      - name: east
+        in: query
+        schema:
+          type: number
+        description: All four ordered bounds required together. Applied to coarse public points; antimeridian
+          crossing unsupported.
+      - name: south
+        in: query
+        schema:
+          type: number
+        description: All four ordered bounds required together. Applied to coarse public points; antimeridian
+          crossing unsupported.
+      - name: north
+        in: query
+        schema:
+          type: number
+        description: All four ordered bounds required together. Applied to coarse public points; antimeridian
+          crossing unsupported.
       responses:
         '200':
           description: Discover available and historical listings
@@ -1144,8 +1170,8 @@ paths:
       tags:
       - Donations
       summary: Read listing details
-      description: The donor, claimant and administrators receive private pickup details. Anonymous or unrelated
-        callers receive the public view.
+      description: The donor, claimant and administrators receive private pickup details. Anonymous or
+        unrelated callers receive the public view.
       security:
       - {}
       - bearerAuth: []
@@ -1261,7 +1287,8 @@ paths:
       tags:
       - Donations
       summary: Reserve an unclaimed donation owned by someone else
-      description: The donation must satisfy current deadlines, handling, verification and receiving requirements and have no active safety restriction.
+      description: The donation must satisfy current deadlines, handling, verification and receiving requirements
+        and have no active safety restriction.
       security:
       - bearerAuth: []
       x-roles:
@@ -1299,7 +1326,8 @@ paths:
       tags:
       - Donations
       summary: Confirm direct pickup during the open collection window
-      description: The donation must satisfy current deadlines, handling, verification and receiving requirements and have no active safety restriction.
+      description: The donation must satisfy current deadlines, handling, verification and receiving requirements
+        and have no active safety restriction.
       security:
       - bearerAuth: []
       x-roles:
@@ -2207,7 +2235,8 @@ paths:
       tags:
       - Admin
       summary: Send reminders for eligible upcoming pickups
-      description: Accepted counts reflect provider responses during this request. Remaining jobs run in the worker.
+      description: Accepted counts reflect provider responses during this request. Remaining jobs run
+        in the worker.
       security:
       - bearerAuth: []
       x-roles:
@@ -2299,7 +2328,9 @@ paths:
                       running:
                         type: boolean
                       lastPollAt:
-                        type: [string, 'null']
+                        type:
+                        - string
+                        - 'null'
                         format: date-time
                   queue:
                     type: object
@@ -2315,7 +2346,9 @@ paths:
                       expiredLeases:
                         type: integer
                       oldestReadyAgeSeconds:
-                        type: [integer, 'null']
+                        type:
+                        - integer
+                        - 'null'
         '401':
           $ref: '#/components/responses/Error401'
         '403':
@@ -2324,14 +2357,13 @@ paths:
           $ref: '#/components/responses/Error429'
         '500':
           $ref: '#/components/responses/Error500'
-
   /api/organizations/me:
     get:
       operationId: getMyVerificationProfile
       tags:
       - Verification
       summary: Read your verification profile
-      description: Returns only the authenticated account’s profile and live document references.
+      description: "Returns only the authenticated account\u2019s profile and live document references."
       security:
       - bearerAuth: []
       x-roles:
@@ -2430,8 +2462,9 @@ paths:
       tags:
       - Verification
       summary: Upload private verification evidence
-      description: Owner only. Upload one JPEG or PNG of at most 2 MiB to a pending profile. Individual donors and volunteers
-        upload identity evidence. Organizations upload registration and authorization evidence.
+      description: Owner only. Upload one JPEG or PNG of at most 2 MiB to a pending profile. Individual
+        donors and volunteers upload identity evidence. Organizations upload registration and authorization
+        evidence.
       security:
       - bearerAuth: []
       x-roles:
@@ -2500,8 +2533,8 @@ paths:
       tags:
       - Verification
       summary: Download current private evidence
-      description: Owner or administrator only. Missing, replaced, expired and out-of-scope files share the same
-        404 response.
+      description: Owner or administrator only. Missing, replaced, expired and out-of-scope files share
+        the same 404 response.
       security:
       - bearerAuth: []
       x-roles:
@@ -2626,8 +2659,9 @@ paths:
       tags:
       - Verification
       summary: Record an administrative verification decision
-      description: Administrator only. An administrator cannot review their own profile. Current evidence is required
-        to begin a pending review or verify a profile. Rejection and reopening a verified profile require a note.
+      description: Administrator only. An administrator cannot review their own profile. Current evidence
+        is required to begin a pending review or verify a profile. Rejection and reopening a verified
+        profile require a note.
       security:
       - bearerAuth: []
       x-roles:
@@ -2768,8 +2802,9 @@ paths:
       tags:
       - Incidents
       summary: Submit a food safety or community report
-      description: Food safety complaints require a linked donation and participants only. Only a claimant can reject
-        food and apply a hold. Listing reports require a donation. Abuse reports can link a donation or an account.
+      description: Food safety complaints require a linked donation and participants only. Only a claimant
+        can reject food and apply a hold. Listing reports require a donation. Abuse reports can link a
+        donation or an account.
       security:
       - bearerAuth: []
       x-roles:
@@ -2908,8 +2943,9 @@ paths:
       tags:
       - Incidents
       summary: Investigate, escalate or resolve a report
-      description: Administrator only. Send the requested status and disposition to resume pending actions. Record
-        a note for escalations and changes in food disposition. Only the owning case can release a hold.
+      description: Administrator only. Send the requested status and disposition to resume pending actions.
+        Record a note for escalations and changes in food disposition. Only the owning case can release
+        a hold.
       security:
       - bearerAuth: []
       x-roles:
@@ -3062,8 +3098,8 @@ paths:
       tags:
       - Delivery logistics
       summary: Request volunteer delivery
-      description: Current claimant only. An eligible claim is required. Creates a delivery task and reserves the
-        donation for volunteer handover in one transaction.
+      description: Current claimant only. An eligible claim is required. Creates a delivery task and reserves
+        the donation for volunteer handover in one transaction.
       security:
       - bearerAuth: []
       x-roles:
@@ -3164,7 +3200,7 @@ paths:
       tags:
       - Delivery logistics
       summary: Read volunteer preferences
-      description: Volunteer only. Reads the caller’s preferences and current verification state.
+      description: "Volunteer only. Reads the caller\u2019s preferences and current verification state."
       security:
       - bearerAuth: []
       x-roles:
@@ -3208,7 +3244,8 @@ paths:
       tags:
       - Delivery logistics
       summary: Save volunteer preferences
-      description: Volunteer only. Windows are ISO UTC timestamps with millisecond precision and may not overlap.
+      description: Volunteer only. Windows are ISO UTC timestamps with millisecond precision and may not
+        overlap.
       security:
       - bearerAuth: []
       x-roles:
@@ -3251,8 +3288,8 @@ paths:
       tags:
       - Delivery logistics
       summary: Recommend available tasks
-      description: Approved volunteer only. Uses location radius or city fallback, availability, declared storage
-        and capacity. Returns city-level task summaries.
+      description: Approved volunteer only. Uses location radius or city fallback, availability, declared
+        storage and capacity. Returns city-level task summaries.
       security:
       - bearerAuth: []
       x-roles:
@@ -3316,8 +3353,8 @@ paths:
       tags:
       - Delivery logistics
       summary: Read delivery and event history
-      description: Donor, claimant, current volunteer or administrator. Exact addresses are returned only to current
-        participants of an operational assignment.
+      description: Donor, claimant, current volunteer or administrator. Exact addresses are returned only
+        to current participants of an operational assignment.
       security:
       - bearerAuth: []
       x-roles:
@@ -3367,9 +3404,9 @@ paths:
       tags:
       - Delivery logistics
       summary: Change or decline a delivery assignment
-      description: Approved volunteer accepts or declines. The current volunteer records handovers and transit. Coordinators
-        and administrators can cancel before pickup or reopen eligible tasks. Failure, cancellation and reassignment
-        require a reason.
+      description: Approved volunteer accepts or declines. The current volunteer records handovers and
+        transit. Coordinators and administrators can cancel before pickup or reopen eligible tasks. Failure,
+        cancellation and reassignment require a reason.
       security:
       - bearerAuth: []
       x-roles:
@@ -3460,8 +3497,8 @@ paths:
       tags:
       - Delivery logistics
       summary: Generate a handover confirmation code
-      description: The donor issues pickup proof and the claimant issues delivery proof. Returned once and valid for
-        at most ten minutes.
+      description: The donor issues pickup proof and the claimant issues delivery proof. Returned once
+        and valid for at most ten minutes.
       security:
       - bearerAuth: []
       x-roles:
@@ -3585,8 +3622,8 @@ paths:
       tags:
       - Delivery logistics
       summary: Publish a device location fix
-      description: Assigned volunteer only. Requires the consent token for the same authenticated device. The latest
-        fix replaces the previous one.
+      description: Assigned volunteer only. Requires the consent token for the same authenticated device.
+        The latest fix replaces the previous one.
       security:
       - bearerAuth: []
       x-roles:
@@ -3640,8 +3677,8 @@ paths:
       tags:
       - Delivery logistics
       summary: Change location sharing consent
-      description: Assigned volunteer only. Enabling issues a device-bound consent ID. Disabling removes the latest
-        stored fix.
+      description: Assigned volunteer only. Enabling issues a device-bound consent ID. Disabling removes
+        the latest stored fix.
       security:
       - bearerAuth: []
       x-roles:
@@ -3709,8 +3746,8 @@ paths:
       tags:
       - Delivery logistics
       summary: Read a real road route
-      description: Current participants of an operational assignment only. Uses the configured OSRM car profile for
-        car and van tasks. Routing sends pickup and drop-off pins, never volunteer fixes.
+      description: Current participants of an operational assignment only. Uses the configured OSRM car
+        profile for car and van tasks. Routing sends pickup and drop-off pins, never volunteer fixes.
       security:
       - bearerAuth: []
       x-roles:
@@ -3851,8 +3888,8 @@ paths:
       tags:
       - Delivery logistics
       summary: Send a delivery message
-      description: Members of the active assignment only. Stores plain text and notifies current members through their
-        private socket rooms.
+      description: Members of the active assignment only. Stores plain text and notifies current members
+        through their private socket rooms.
       security:
       - bearerAuth: []
       x-roles:
@@ -3918,7 +3955,7 @@ paths:
       tags:
       - Delivery logistics
       summary: Mark messages read
-      description: Current members only. Clears the caller’s unread flags up to the given sequence.
+      description: "Current members only. Clears the caller\u2019s unread flags up to the given sequence."
       security:
       - bearerAuth: []
       x-roles:
@@ -3973,8 +4010,8 @@ paths:
       tags:
       - Delivery logistics
       summary: Report a message
-      description: Current members can report a message from another participant. Repeating a report returns the same
-        moderation incident.
+      description: Current members can report a message from another participant. Repeating a report returns
+        the same moderation incident.
       security:
       - bearerAuth: []
       x-roles:
@@ -4043,8 +4080,8 @@ paths:
       tags:
       - Incidents
       summary: Read one reported message
-      description: Administrator only. Access scopes to the message referenced by a moderation incident and is audited.
-        The administrator cannot be the reporter or subject.
+      description: Administrator only. Access scopes to the message referenced by a moderation incident
+        and is audited. The administrator cannot be the reporter or subject.
       security:
       - bearerAuth: []
       x-roles:
@@ -4081,6 +4118,922 @@ paths:
           $ref: '#/components/responses/Error429'
         '500':
           $ref: '#/components/responses/Error500'
+  /api/matching/preferences:
+    get:
+      operationId: readMatchingPreferences
+      tags:
+      - Matching
+      summary: Read private collection requirements
+      security:
+      - bearerAuth: []
+      x-roles:
+      - recipient
+      - admin
+      responses:
+        '200':
+          description: Caller-scoped result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid requirements
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          description: Recipient account required
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: Active owned request not found
+          content:
+            application/json:
+              schema:
+                type: object
+        '409':
+          description: Stale or incomplete requirements
+          content:
+            application/json:
+              schema:
+                type: object
+        '429':
+          description: Rate limit reached
+          content:
+            application/json:
+              schema:
+                type: object
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                type: object
+    put:
+      operationId: saveMatchingPreferences
+      tags:
+      - Matching
+      summary: Save collection requirements
+      security:
+      - bearerAuth: []
+      x-roles:
+      - recipient
+      - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchingPreferences'
+      responses:
+        '200':
+          description: Caller-scoped result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid requirements
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          description: Recipient account required
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: Active owned request not found
+          content:
+            application/json:
+              schema:
+                type: object
+        '409':
+          description: Stale or incomplete requirements
+          content:
+            application/json:
+              schema:
+                type: object
+        '429':
+          description: Rate limit reached
+          content:
+            application/json:
+              schema:
+                type: object
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                type: object
+  /api/matching:
+    get:
+      operationId: getFoodMatches
+      tags:
+      - Matching
+      summary: Calculate explainable car collection recommendations
+      security:
+      - bearerAuth: []
+      x-roles:
+      - recipient
+      - admin
+      parameters:
+      - name: requestId
+        in: query
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Caller-scoped result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid requirements
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          description: Recipient account required
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: Active owned request not found
+          content:
+            application/json:
+              schema:
+                type: object
+        '409':
+          description: Stale or incomplete requirements
+          content:
+            application/json:
+              schema:
+                type: object
+        '429':
+          description: Rate limit reached
+          content:
+            application/json:
+              schema:
+                type: object
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                type: object
+  /api/matching/{id}/claim:
+    post:
+      operationId: claimFoodMatch
+      tags:
+      - Matching
+      summary: Revalidate a match and reserve food
+      security:
+      - bearerAuth: []
+      x-roles:
+      - recipient
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Caller-scoped result
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Invalid requirements
+          content:
+            application/json:
+              schema:
+                type: object
+        '401':
+          description: Sign-in required
+          content:
+            application/json:
+              schema:
+                type: object
+        '403':
+          description: Recipient account required
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: Active owned request not found
+          content:
+            application/json:
+              schema:
+                type: object
+        '409':
+          description: Stale or incomplete requirements
+          content:
+            application/json:
+              schema:
+                type: object
+        '429':
+          description: Rate limit reached
+          content:
+            application/json:
+              schema:
+                type: object
+        '500':
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                type: object
+  /api/analytics/summary:
+    get:
+      operationId: readAnalyticsSummary
+      tags:
+      - Analytics
+      summary: Creation-cohort analytics for the authenticated account or platform administrator.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Inclusive UTC creation-cohort date; defaults to 89 days before today.
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Inclusive UTC date, today or earlier. Maximum range 366 days.
+      - name: interval
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+        description: UTC trend buckets; Monday starts a week.
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - fresh
+          - canned
+          - frozen
+          - baked
+          - dairy
+          - produce
+          - meat
+          - pantry
+          - other
+          - prepared
+        description: Optional food category. Operational snapshots remain platform-wide.
+      - name: unit
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pounds
+          - kilograms
+          - servings
+          - items
+          - boxes
+          - containers
+        description: Optional original unit; no conversions. Required for demand forecasts.
+      responses:
+        '200':
+          description: Scoped, bounded report. No precise locations or contact information.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsSummary'
+        '400':
+          description: Invalid date, filter, unknown query key or range beyond 366 days.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Sign-in required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role is not authorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: At most 12 reports per account per minute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Report unavailable; sanitized error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+  /api/analytics/export:
+    get:
+      operationId: exportAnalyticsCsv
+      tags:
+      - Analytics
+      summary: Download aggregate impact data; formula-safe, private and limited to 1500 rows.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Inclusive UTC creation-cohort date; defaults to 89 days before today.
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Inclusive UTC date, today or earlier. Maximum range 366 days.
+      - name: interval
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+        description: UTC trend buckets; Monday starts a week.
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - fresh
+          - canned
+          - frozen
+          - baked
+          - dairy
+          - produce
+          - meat
+          - pantry
+          - other
+          - prepared
+        description: Optional food category. Operational snapshots remain platform-wide.
+      - name: unit
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pounds
+          - kilograms
+          - servings
+          - items
+          - boxes
+          - containers
+        description: Optional original unit; no conversions. Required for demand forecasts.
+      responses:
+        '200':
+          description: UTF-8 CSV with BOM; attachment foodshare-impact.csv; no-store. Original units remain
+            separate.
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          description: Invalid date, filter, unknown query key or range beyond 366 days.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Sign-in required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role is not authorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: At most 12 reports per account per minute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Report unavailable; sanitized error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+  /api/analytics/forecast/{kind}:
+    get:
+      operationId: readBaselineForecast
+      tags:
+      - Analytics
+      summary: 'Bounded deterministic baseline assessment. Demand: recipient/admin; surplus: donor/admin.
+        Requires sufficient stored history.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          enum:
+          - demand
+          - surplus
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Inclusive UTC creation-cohort date; defaults to 89 days before today.
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Inclusive UTC date, today or earlier. Maximum range 366 days.
+      - name: interval
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+        description: UTC trend buckets; Monday starts a week.
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - fresh
+          - canned
+          - frozen
+          - baked
+          - dairy
+          - produce
+          - meat
+          - pantry
+          - other
+          - prepared
+        description: Optional food category. Operational snapshots remain platform-wide.
+      - name: unit
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pounds
+          - kilograms
+          - servings
+          - items
+          - boxes
+          - containers
+        description: Optional original unit; no conversions. Required for demand forecasts.
+      responses:
+        '200':
+          description: Scoped, bounded report. No precise locations or contact information.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ForecastReport'
+        '400':
+          description: Invalid date, filter, unknown query key or range beyond 366 days.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Sign-in required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role is not authorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: At most 12 reports per account per minute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Report unavailable; sanitized error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - donor
+      - recipient
+      - admin
+  /api/analytics/events:
+    get:
+      operationId: readOperationalEvents
+      tags:
+      - Analytics
+      summary: Administrator-only sanitized domain fact history, retained 400 days. No source identifiers
+        or credentials.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Inclusive UTC creation-cohort date; defaults to 89 days before today.
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Inclusive UTC date, today or earlier. Maximum range 366 days.
+      - name: interval
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - day
+          - week
+          - month
+        description: UTC trend buckets; Monday starts a week.
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - fresh
+          - canned
+          - frozen
+          - baked
+          - dairy
+          - produce
+          - meat
+          - pantry
+          - other
+          - prepared
+        description: Optional food category. Operational snapshots remain platform-wide.
+      - name: unit
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pounds
+          - kilograms
+          - servings
+          - items
+          - boxes
+          - containers
+        description: Optional original unit; no conversions. Required for demand forecasts.
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 999
+        description: 25 rows per page.
+      responses:
+        '200':
+          description: Scoped, bounded report. No precise locations or contact information.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind:
+                          type: string
+                        at:
+                          type: string
+                          format: date-time
+                        category:
+                          type: string
+                        unit:
+                          type: string
+                        amount:
+                          type: number
+                  page:
+                    type: integer
+                    minimum: 0
+                  total:
+                    type: integer
+                    minimum: 0
+                  totalPages:
+                    type: integer
+                    minimum: 0
+        '400':
+          description: Invalid date, filter, unknown query key or range beyond 366 days.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Sign-in required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role is not authorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: At most 12 reports per account per minute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Report unavailable; sanitized error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - admin
+  /api/admin/matching-config:
+    get:
+      operationId: readMatchingWeights
+      tags:
+      - Analytics
+      summary: Administrator-only validated deployment matching weights.
+      security:
+      - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: Scoped, bounded report. No precise locations or contact information.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  weights:
+                    type: object
+                    additionalProperties:
+                      type: number
+        '400':
+          description: Invalid date, filter, unknown query key or range beyond 366 days.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Sign-in required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role is not authorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: At most 12 reports per account per minute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Report unavailable; sanitized error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - admin
+  /api/deliveries/{id}/plan:
+    get:
+      operationId: readDeliveryPlan
+      tags:
+      - Analytics
+      summary: 'Current active delivery participant: road-feasible pickup-before-dropoff plan. Exact route
+        is private.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Scoped, bounded report. No precise locations or contact information.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  feasible:
+                    type: boolean
+                  reason:
+                    type: string
+                  estimatedCompletion:
+                    type: string
+                    format: date-time
+                  durationSeconds:
+                    type: number
+                  distanceMeters:
+                    type: number
+                  coordinates:
+                    type: array
+                    items:
+                      type: array
+                      items:
+                        type: number
+                  stops:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind:
+                          enum:
+                          - pickup
+                          - drop-off
+                        estimatedAt:
+                          type: string
+                          format: date-time
+                  assumption:
+                    type: string
+                  optimization:
+                    type: string
+        '400':
+          description: Invalid date, filter, unknown query key or range beyond 366 days.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Sign-in required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role is not authorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: At most 12 reports per account per minute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Report unavailable; sanitized error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - donor
+      - recipient
+      - volunteer
+      - admin
+  /api/matching/allocations/{id}:
+    get:
+      operationId: readAllocationSuggestions
+      tags:
+      - Analytics
+      summary: 'Donor owner/admin: bounded consenting verified recipient organization suggestions. Does
+        not reserve a donation.'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ObjectId'
+      responses:
+        '200':
+          description: Scoped, bounded report. No precise locations or contact information.
+          content:
+            application/json:
+              schema:
+                type: object
+                description: Ranked suggestions with organization name/type, recipient ID, score and reasons;
+                  no private location.
+        '400':
+          description: Invalid date, filter, unknown query key or range beyond 366 days.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Sign-in required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role is not authorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: At most 12 reports per account per minute.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Report unavailable; sanitized error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      x-roles:
+      - donor
+      - admin
 components:
   securitySchemes:
     bearerAuth:
@@ -4105,6 +5058,105 @@ components:
         type: string
         format: uuid
   schemas:
+    MatchingPreferences:
+      type: object
+      properties:
+        origin:
+          type: array
+          items:
+            type: number
+          minItems: 2
+          maxItems: 2
+        radiusMiles:
+          type: number
+          minimum: 1
+          maximum: 100
+        maxTravelMinutes:
+          type: integer
+          minimum: 1
+          maximum: 240
+        handlingMinutes:
+          type: integer
+          minimum: 1
+          maximum: 60
+        capacity:
+          type: object
+          properties:
+            amount:
+              type: number
+              minimum: 0.1
+              maximum: 100000
+            unit:
+              type: string
+              enum:
+              - pounds
+              - kilograms
+              - servings
+              - items
+              - boxes
+              - containers
+          required:
+          - amount
+          - unit
+        vegetarianOnly:
+          type: boolean
+        routeConsent:
+          type: boolean
+        storage:
+          type: array
+          items:
+            type: string
+            enum:
+            - ambient
+            - refrigerated
+            - frozen
+            - hot
+          uniqueItems: true
+        categories:
+          type: array
+          items:
+            type: string
+            enum:
+            - fresh
+            - canned
+            - frozen
+            - baked
+            - dairy
+            - produce
+            - meat
+            - pantry
+            - other
+            - prepared
+          uniqueItems: true
+        excludedAllergens:
+          type: array
+          items:
+            type: string
+            enum:
+            - nuts
+            - dairy
+            - gluten
+            - soy
+            - eggs
+            - shellfish
+            - wheat
+            - fish
+          uniqueItems: true
+        allocationConsent:
+          type: boolean
+          default: false
+          description: Opt in to donor recipient-suggestion lists; requires verified organization.
+      required:
+      - origin
+      - radiusMiles
+      - maxTravelMinutes
+      - handlingMinutes
+      - capacity
+      - vegetarianOnly
+      - routeConsent
+      - storage
+      - categories
+      - excludedAllergens
     VolunteerPreferences:
       type: object
       properties:
@@ -4179,6 +5231,14 @@ components:
             - start
             - end
           maxItems: 24
+        routeConsent:
+          type: boolean
+          default: false
+        maxRouteMinutes:
+          type: integer
+          minimum: 10
+          maximum: 480
+          default: 120
       required:
       - transportation
       - capacity
@@ -4489,7 +5549,8 @@ components:
       - packaging
       - handlingAcknowledged
       additionalProperties: false
-      description: Donor-supplied handling declaration. Required for prepared food and other food when configured.
+      description: Donor-supplied handling declaration. Required for prepared food and other food when
+        configured.
     VerificationInput:
       type: object
       properties:
@@ -4616,9 +5677,9 @@ components:
       - type
       - name
       - contact
-      description: Organizational profiles require service area, registration and one to five representatives. Recipient
-        organizations also require receiving capabilities. If a capacity is supplied, supply its unit. Individual
-        donors use type individual-donor and omit organization-only fields.
+      description: Organizational profiles require service area, registration and one to five representatives.
+        Recipient organizations also require receiving capabilities. If a capacity is supplied, supply
+        its unit. Individual donors use type individual-donor and omit organization-only fields.
     VerificationProfile:
       allOf:
       - $ref: '#/components/schemas/VerificationInput'
@@ -5449,7 +6510,7 @@ components:
           - other
           - prepared
         safety:
-          $ref: "#/components/schemas/FoodHandlingDeclaration"
+          $ref: '#/components/schemas/FoodHandlingDeclaration'
         quantity:
           type: object
           properties:
@@ -5590,6 +6651,314 @@ components:
           - low
           - medium
           - high
+        structuredQuantity:
+          type: object
+          required:
+          - amount
+          - unit
+          properties:
+            amount:
+              type: number
+              minimum: 0.1
+              maximum: 100000
+            unit:
+              type: string
+              enum:
+              - pounds
+              - kilograms
+              - servings
+              - items
+              - boxes
+              - containers
+            peopleServed:
+              type: integer
+              minimum: 1
+              maximum: 100000
+        expiresAt: &id001
+          type: string
+          format: date-time
+        requirements:
+          type: object
+          properties:
+            vegetarianOnly:
+              type: boolean
+            storage:
+              type: array
+              items:
+                type: string
+                enum:
+                - ambient
+                - refrigerated
+                - frozen
+                - hot
+            excludedAllergens:
+              type: array
+              items:
+                type: string
+                enum:
+                - nuts
+                - dairy
+                - gluten
+                - soy
+                - eggs
+                - shellfish
+                - wheat
+                - fish
+            earliestAt: *id001
+            latestAt: *id001
+    AnalyticsSummary:
+      type: object
+      properties:
+        scope:
+          type: string
+        period:
+          type: object
+          properties:
+            from:
+              type: string
+              format: date-time
+            toExclusive:
+              type: string
+              format: date-time
+            interval:
+              type: string
+            timezone:
+              const: UTC
+        generatedAt:
+          type: string
+          format: date-time
+        donations:
+          $ref: '#/components/schemas/AnalyticsSection'
+        deliveries:
+          $ref: '#/components/schemas/AnalyticsSection'
+        requests:
+          $ref: '#/components/schemas/AnalyticsSection'
+        matching:
+          type: object
+          properties:
+            generated:
+              type: integer
+              minimum: 0
+            accepted:
+              type: integer
+              minimum: 0
+            completed:
+              type: integer
+              minimum: 0
+            expired:
+              type: integer
+              minimum: 0
+            acceptedScore:
+              type:
+              - number
+              - 'null'
+            acceptanceRate:
+              type:
+              - number
+              - 'null'
+            retentionDays:
+              type: integer
+              minimum: 0
+            categories:
+              type: array
+              items:
+                type: object
+                properties:
+                  _id:
+                    type: string
+                  generated:
+                    type: integer
+                    minimum: 0
+                  accepted:
+                    type: integer
+                    minimum: 0
+        operational:
+          type:
+          - object
+          - 'null'
+          description: 'Administrator only: current account/organization/volunteer snapshots, bounded
+            job/incident/verification summaries.'
+        comparison:
+          type: object
+          properties:
+            previousTotal:
+              type: integer
+              minimum: 0
+            previousCompleted:
+              type: integer
+              minimum: 0
+            changeInListings:
+              type: integer
+            note:
+              type: string
+        definitions:
+          type: object
+          additionalProperties:
+            type: string
+    ForecastReport:
+      type: object
+      properties:
+        status:
+          enum:
+          - available
+          - insufficient-data
+        experimental:
+          const: false
+        version:
+          type: string
+        kind:
+          enum:
+          - demand
+          - surplus
+        unit:
+          type: string
+        trainedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        method:
+          type: string
+        coverage:
+          type: object
+          properties:
+            days:
+              type: integer
+              minimum: 0
+            nonzeroDays:
+              type: integer
+              minimum: 0
+            observations:
+              type: integer
+              minimum: 0
+            from:
+              type:
+              - string
+              - 'null'
+            to:
+              type:
+              - string
+              - 'null'
+        predictions:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+              estimate:
+                type: number
+              lower:
+                type: number
+              upper:
+                type: number
+        evaluation:
+          type: object
+          properties:
+            mae:
+              type: number
+            rmse:
+              type: number
+            observations:
+              type: integer
+              minimum: 0
+        uncertainty:
+          type: string
+        limitations:
+          type: string
+    AnalyticsSection:
+      type: object
+      properties:
+        states:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+        total:
+          type: integer
+          minimum: 0
+        trend:
+          type: array
+          items:
+            type: object
+            properties:
+              _id:
+                type: string
+                format: date-time
+              count:
+                type: integer
+                minimum: 0
+              completed:
+                type: integer
+                minimum: 0
+              expired:
+                type: integer
+                minimum: 0
+              delivered:
+                type: integer
+                minimum: 0
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              _id:
+                type: string
+              count:
+                type: integer
+                minimum: 0
+        quantities:
+          type: array
+          items:
+            type: object
+            properties:
+              _id:
+                type: string
+              amount:
+                type: number
+        completionRate:
+          type:
+          - number
+          - 'null'
+        expirationRate:
+          type:
+          - number
+          - 'null'
+        successRate:
+          type:
+          - number
+          - 'null'
+        fulfillmentRate:
+          type:
+          - number
+          - 'null'
+        timing:
+          type: object
+          additionalProperties: true
+        outstanding:
+          type: array
+          items:
+            type: object
+            properties:
+              _id:
+                type: string
+              amount:
+                type: number
+              requests:
+                type: integer
+                minimum: 0
+        regions:
+          type: array
+          items:
+            type: object
+            properties:
+              _id:
+                type: string
+              count:
+                type: integer
+                minimum: 0
+        recordedTravelMeters:
+          type: 'null'
   parameters:
     Id:
       name: id

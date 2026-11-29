@@ -558,3 +558,21 @@ This project is licensed under the **MIT License** — see the [LICENSE](LICENSE
 - [React](https://react.dev/) & [Express](https://expressjs.com/) communities for robust full-stack ecosystems.
 - [Leaflet](https://leafletjs.com/) & [OpenStreetMap](https://www.openstreetmap.org/) for open-source mapping.
 - [Framer Motion](https://www.framer.com/motion/) for declarative animations.
+
+### Matching, workspace and operational reporting
+
+Recipients can save private receiving requirements and obtain explainable, travel-checked food matches; donors can request suggestions for opted-in verified organizations. Manual claims and direct pickup remain supported. Volunteer route suggestions and remaining-stop plans require the configured approved road provider; missing provider data is shown as unavailable. Public maps use coarse pins, bounds, distance filters and clusters.
+
+The role workspace includes safety/verification, deliveries, inbox, profile/security and **Impact**. Impact reports use scoped stored records, bounded UTC dates, separate measurement units, CSV export and conditional baseline forecasts. The public-only offline fallback never confirms a claim or caches private API responses. Light mode and table-density preferences are implemented; full dark mode and push subscriptions are deferred.
+
+See [matching](docs/v2/09_IMPLEMENTATION_REPORT.md), [frontend](docs/v2/10_FRONTEND_REDESIGN.md), [analytics](docs/v2/11_ANALYTICS_AND_ML.md) and [combined verification](docs/v2/09_10_11_TEST_REPORT.md). Startup creates additive collections/indexes; [migration and replay notes](docs/v2/11_DATA_ENGINEERING.md) describe rollout without a legacy data rewrite. Use a MongoDB replica set for transactional logistics and domain facts.
+
+Additional local checks after `npm ci` and `npm ci --prefix client`:
+
+```bash
+npm run build
+npm run test:browser
+node scripts/evaluate-forecasts.js
+```
+
+Browser verification needs Linux Chrome (`/usr/bin/google-chrome`), OpenSSL, and permission for isolated loopback HTTPS/MongoDB. It uses temporary credentials, mocked/blocked third-party requests and synthetic accounts, saves real screenshots in `docs/v2/screenshots/`, and never deploys. The forecast command is explicitly synthetic and never supplies production forecasts. It needs no provider credentials.

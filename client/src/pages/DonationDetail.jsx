@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { assetUrl } from '../config';
 import { useAuth } from '../context/AuthContext';
+import AllocationSuggestions from '../components/AllocationSuggestions';
 import StatusChip from '../components/StatusChip';
 import useLatestRequest from '../useLatestRequest';
 import {
@@ -369,6 +370,7 @@ const DonationDetail = () => {
               </Card>
             )}
 
+            {isOwner && donation.status === 'available' && <AllocationSuggestions donation={id} />}
             {donation.deliveryId && <Button component={Link} to={`/deliveries/${donation.deliveryId}`} variant="outlined" sx={{ mb: 2 }}>Manage volunteer delivery</Button>}
             {!donation.deliveryId && !donation.safetyRestricted && isClaimedByMe && donation.status === 'claimed' &&
               <Button component={Link} to={`/deliveries?donation=${id}`} variant="outlined" sx={{ mb: 2 }}>Request volunteer delivery</Button>}

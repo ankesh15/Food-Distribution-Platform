@@ -81,8 +81,11 @@ app.get('/api/health', (req, res) => {
 app.get('/api/live', (req, res) => res.json({ status: 'OK' }));
 app.use('/api/auth', require('./domains/auth/routes'));
 app.use('/api/users', require('./domains/users/routes'));
+app.use('/api/analytics', require('./domains/analytics/routes'));
 require('./domains/logistics/tracking').osrmBase();
 app.use('/api/deliveries', require('./domains/logistics/routes'));
+require('./domains/matching/scoring').weights();
+app.use('/api/matching', require('./domains/matching/routes'));
 app.use('/api/donations', require('./domains/donations/routes'));
 app.use('/api/incidents', require('./domains/incidents/routes').router);
 app.use('/api/organizations', require('./domains/organizations/routes'));
@@ -102,7 +105,9 @@ app.get('/api/stats/public', async (req, res, next) => {
 app.use('/api', (req, res) => res.status(404).json({ message: 'Route not found' }));
 if (process.env.NODE_ENV === 'production') {
   const build = path.join(__dirname, '..', 'client', 'build');
-  app.use(express.static(build, { index: false, maxAge: '1h' }));
+  app.use(express.static(build, { index: false, maxAge: '1h', setHeaders(res, file) {
+    if (['service-worker.js', 'manifest.json', 'offline.html'].includes(path.basename(file))) res.setHeader('Cache-Control', 'no-cache');
+  } }));
   app.use('/static', (req, res) => res.status(404).json({ message: 'Asset not found' }));
   app.get('/{*path}', (req, res, next) => res.sendFile(path.join(build, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }, error => error && next(error)));
 }

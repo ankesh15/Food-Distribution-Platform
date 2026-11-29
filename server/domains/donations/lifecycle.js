@@ -68,6 +68,7 @@ function transition(action, actor, now) {
     changes.claimedBy = { recipient: actor._id, claimedAt: now };
     changes['pendingDelivery.claim'] = true;
   }
+  if (action === 'cancel') changes.cancelledAt = now;
   if (action === 'pickup') changes['claimedBy.pickupTime'] = now;
   if (action === 'complete') changes['claimedBy.completedAt'] = now;
   return changes;

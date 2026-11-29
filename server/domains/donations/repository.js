@@ -1,6 +1,6 @@
 const Donation = require('../../models/Donation');
 const { applyStatus } = require('../../utils/donationStatus');
-const { coarseRadius } = require('../../utils/locationPrivacy');
+const { coarseRadius, viewport, coarseDistance } = require('../../utils/locationPrivacy');
 const { condition } = require('./lifecycle');
 const { pagination, pageInfo, escapeRegex } = require('../../utils/query');
 
@@ -22,7 +22,25 @@ async function list(options) {
     })) });
   }
   if (latitude !== undefined) {
+    query['location.coordinates'] = { $geoWithin: { $centerSphere: [[Number(longitude), Number(latitude)], (Number(maxDistance) + 5) / 3958.8] } };
     query.$expr = coarseRadius('location.coordinates.coordinates', Number(longitude), Number(latitude), Number(maxDistance));
+  }
+  if (options.west !== undefined) {
+    (query.$and ??= []).push({ $expr: viewport('location.coordinates.coordinates',
+      Number(options.west), Number(options.south), Number(options.east), Number(options.north)) });
+    query['location.coordinates.coordinates'] = { $ne: [0, 0] };
+  }
+  if (sortBy === 'distance') {
+    const [result] = await Donation.aggregate([
+      { $match: query },
+      { $set: { distanceMiles: coarseDistance('location.coordinates.coordinates', Number(longitude), Number(latitude)) } },
+      { $facet: { rows: [{ $sort: { distanceMiles: sortOrder === 'desc' ? -1 : 1, _id: 1 } },
+        { $skip: skip }, { $limit: limit }, { $project: Object.fromEntries(listingFields.split(' ').concat('distanceMiles').map(field => [field, 1])) }],
+        total: [{ $count: 'count' }] } }
+    ]).option({ maxTimeMS: 3500 });
+    const hydrated = result.rows.map(row => Donation.hydrate(row));
+    await Donation.populate(hydrated, { path: 'donor', select: donorFields });
+    return { donations: hydrated, ...pageInfo(result.total[0]?.count || 0, page, limit) };
   }
   const [donations, total] = await Promise.all([
     Donation.find(query).select(listingFields).sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1, _id: -1 })

@@ -4,6 +4,8 @@ const { units, storage } = require('../../shared/food-safety.json');
 
 const schema = new Schema({
   user: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+  maxRouteMinutes: { type: Number, min: 10, max: 480, default: 120 },
+  routeConsent: { type: Boolean, default: false },
   transportation: { type: String, enum: transport, required: true },
   capacity: {
     amount: { type: Number, min: 0.1, max: 100000, required: true },

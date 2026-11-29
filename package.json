@@ -18,7 +18,8 @@
     "admin:create": "node scripts/create-admin.js",
     "typecheck": "npm run typecheck --prefix client",
     "format": "npm run format --prefix client",
-    "format:check": "npm run format:check --prefix client"
+    "format:check": "npm run format:check --prefix client",
+    "test:browser": "node scripts/verify-browser.js"
   },
   "keywords": [
     "food-waste",
@@ -46,6 +47,7 @@
     "twilio": "^4.15.0"
   },
   "devDependencies": {
+    "axe-core": "^4.14.1",
     "concurrently": "^8.2.0",
     "jest": "^30.5.2",
     "mongodb-memory-server": "^11.3.0",

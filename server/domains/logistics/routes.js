@@ -63,6 +63,7 @@ router.post('/:id/proof/:kind', limited(30), workflow.makeProof);
 router.put('/:id/tracking/consent', requireVolunteer, limited(20), tracking.consent);
 router.put('/:id/tracking', requireVolunteer, limited(30), tracking.update);
 router.get('/:id/tracking', tracking.current);
+router.get('/:id/plan', limited(15), require('../matching/plan').plan);
 router.get('/:id/route', limited(15), tracking.route);
 
 router.get('/:id/messages', singleQueryValues, query('before').optional().isInt({ min: 1, max: Number.MAX_SAFE_INTEGER }), validate, messages.list);

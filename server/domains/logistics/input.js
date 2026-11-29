@@ -38,7 +38,9 @@ function volunteerSettings(body) {
   if (windows.some((window, index) => index > 0 && windows[index - 1].end > window.start)) {
     throw new HttpError(400, 'Availability windows cannot overlap');
   }
-  return { transportation, capacity: { amount: capacity.amount, unit: capacity.unit }, radiusMiles,
+  if (body.maxRouteMinutes !== undefined && !inRange(body.maxRouteMinutes, 10, 480)) throw new HttpError(400, 'Choose a route limit from 10 to 480 minutes');
+  if (body.routeConsent !== undefined && typeof body.routeConsent !== 'boolean') throw new HttpError(400, 'Choose valid routing consent');
+  return { maxRouteMinutes: body.maxRouteMinutes ?? 120, routeConsent: body.routeConsent === true, transportation, capacity: { amount: capacity.amount, unit: capacity.unit }, radiusMiles,
     serviceCenter: serviceCenter.map(value => Math.round(value * 100) / 100), serviceCity: text(serviceCity, 80, 'service city', true),
     storage: capabilities, availability: windows };
 }

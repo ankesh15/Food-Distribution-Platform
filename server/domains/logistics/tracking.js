@@ -68,31 +68,7 @@ async function current(req, res) {
     freshness: point ? 'live' : available && delivery.consent ? 'waiting-or-stale' : 'off', location: point || null });
 }
 
-function osrmBase() {
-  if (!process.env.FOODSHARE_OSRM_URL) return null;
-  const url = new URL(process.env.FOODSHARE_OSRM_URL);
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
-    throw new Error('FOODSHARE_OSRM_URL must be a trusted HTTPS base URL without credentials');
-  }
-  return url;
-}
-
-async function readRoute(response) {
-  if (!response.ok || !response.body) throw new HttpError(502, 'The route provider could not return a route');
-  const reader = response.body.getReader();
-  const chunks = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > 256 * 1024) throw new Error('Route response exceeded size limit');
-      chunks.push(Buffer.from(value));
-    }
-    return JSON.parse(Buffer.concat(chunks, size).toString('utf8'));
-  } finally { await reader.cancel().catch(() => {}); }
-}
+const { endpoint: osrmBase, road } = require('../matching/routing');
 
 async function route(req, res) {
   const delivery = await find(req.params.id, req.user, { fields });
@@ -103,24 +79,11 @@ async function route(req, res) {
   if (!validPoint(origin) || !validPoint(target)) return res.json({ route: null, reason: 'missing-address-coordinates' });
   const preferences = await require('../../models/VolunteerProfile').findOne({ user: delivery.volunteer }).select('transportation');
   if (!['car', 'van'].includes(preferences?.transportation)) return res.json({ route: null, reason: 'routing-mode-unavailable' });
-  const segment = point => point.map(value => value.toFixed(6)).join(',');
-  endpoint.pathname = `${endpoint.pathname.replace(/\/$/, '')}/route/v1/driving/${segment(origin)};${segment(target)}`;
-  endpoint.search = 'overview=simplified&geometries=geojson&steps=false';
-  let result;
-  try {
-    result = await readRoute(await fetch(endpoint, { redirect: 'error', signal: AbortSignal.timeout(5000) }));
-  } catch { throw new HttpError(502, 'The road routing provider is temporarily unavailable'); }
-  if (result?.code === 'NoRoute' || result?.code === 'NoSegment') return res.json({ route: null, reason: 'road-route-unavailable' });
-  const selected = result?.routes?.[0];
-  if (result?.code !== 'Ok' || selected?.geometry?.type !== 'LineString' ||
-      !Array.isArray(selected.geometry.coordinates) || selected.geometry.coordinates.length < 2 ||
-      selected.geometry.coordinates.length > 5000 || !selected.geometry.coordinates.every(validPoint) ||
-      !Number.isFinite(selected.distance) || selected.distance < 0) {
-    throw new HttpError(502, 'The road routing provider returned an invalid route');
-  }
+  const selected = await road(origin, target, { geometry: true });
+  if (!selected) return res.json({ route: null, reason: 'road-route-unavailable' });
   const current = await find(req.params.id, req.user, { fields });
   if (current.thread !== delivery.thread || !await operational(current)) throw new HttpError(409, 'Route is unavailable for this delivery');
-  res.json({ route: { coordinates: selected.geometry.coordinates, distanceMeters: selected.distance } });
+  res.json({ route: { coordinates: selected.coordinates, distanceMeters: selected.distanceMeters, durationSeconds: selected.durationSeconds } });
 }
 
 module.exports = { consent, update, current, route, osrmBase };

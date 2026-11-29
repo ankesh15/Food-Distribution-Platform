@@ -18,6 +18,7 @@ router.get('/incidents/:id/reported-message', require('../logistics/messages').r
 router.patch('/incidents/:id', incidents.investigate);
 router.get('/organizations', ...page, query('status').optional().isString().isIn(organizations.statuses), validate, organizations.queue);
 router.patch('/organizations/:id', organizations.review);
+router.get('/matching-config', (req, res) => res.json({ weights: require('../matching/scoring').weights() }));
 router.get('/stats', controller.stats);
 router.get('/jobs/health', controller.jobHealth);
 router.get('/users', listValidation, controller.users);

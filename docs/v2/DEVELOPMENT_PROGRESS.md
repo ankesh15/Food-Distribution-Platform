@@ -154,3 +154,57 @@ This report records completed phases in chronological order. See the [repository
 | Remaining issues and blockers | Hosted staging, mobile geolocation, live routing and operator approval, retention and incident procedures remain pending. |
 | Manual verification steps | Stage the donor, recipient, volunteer and administrator sessions and volunteer approval, test reassignment, both handover codes, consent and expiry, failure reporting and restoration of direct pickup. [Staging walkthrough](08_VOLUNTEER_AND_LOGISTICS.md#deployment-and-manual-verification) |
 | Recommended next phase | Rehearse deployment and courier operations on staging after authorization. |
+
+## 2026-11-29 · Matching implementation in progress
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | Request quantities were free text, delivery routing duplicated provider work, and food recommendations did not exist. |
+| Changes implemented | Added private receiving preferences, deterministic matching, route feasibility and explanations, cached directed routing and provider duration, recommendation claims, optional measured demand and request expiry. |
+| Files created, modified or removed | Added server/domains/matching, MatchingPreferences, Recommendations page and tests, matching tests and Phase 9 documentation and learning notes. Updated donation eligibility integration, request data and APIs, delivery routing, OpenAPI, environment example and progress reports. No files removed. |
+| Reasons for important changes | Reuse food safety and atomic donation claims. Require real provider estimates before presenting feasible matches. |
+| Security implications | Recipient scopes, private consent and coarse public location, stale listing and preference revision checks, bounded routing responses and requests. |
+| Database migration requirements | Additive preference collection with unique owner. Optional request fields. No existing data rewrite. |
+| Environment configuration changes | Optional FOODSHARE_MATCH_WEIGHTS. Existing FOODSHARE_OSRM_URL is required for travel-checked matching. |
+| Commands executed | Baseline and regression test:all, targeted matching/logistics tests, lint, types, formatting, syntax, whitespace and production build. |
+| Actual test results | Baseline passed 131 backend and 41 frontend tests. Intermediate matching regression passed 138 backend and 42 frontend tests. Final results are tracked in PROGRESS.md. |
+| Remaining issues and blockers | Phase 9 incomplete. Fair allocation, advanced geospatial work, volunteer arrival ranking and full demand integration remain. Phase 10 and Phase 11 have not started. |
+| Manual verification steps | Configure an isolated approved routing host and verify compatible and incompatible matches, consent, request scope and stale claim rejection. |
+| Recommended next phase | Complete and verify Phase 9, then continue through the already-authorized Phases 10 and 11. |
+
+## 2026-11-29 · Phase 9 completed and Phase 10 redesigned
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | Missing structured matching and route feasibility; contrast problems, eager page imports and inconsistent workspace navigation. |
+| Changes implemented | Full bounded eligibility/scoring/allocation/volunteer/geospatial matching, shared routing; consistent UI, role shell, review-before-save, safe offline fallback and browser accessibility checks. |
+| Files created/modified/removed | See 09_IMPLEMENTATION_REPORT.md and 10_FRONTEND_REDESIGN.md for domain, model, screen, test and report inventories. None removed. |
+| Reasons | Preserve direct pickup, atomic reservations and existing security while improving usable discovery and navigation. |
+| Security | Private opt-in preferences, claim revalidation, no API/upload caching; server-authorized roles preserved. |
+| Migrations | Additive preference and receipt collections; optional request/profile fields. No existing data rewrite. |
+| Environment | Optional FOODSHARE_MATCH_WEIGHTS; existing approved FOODSHARE_OSRM_URL. No Phase 10 secrets. |
+| Commands/results | Phase 9 test:all 144 backend/42 frontend; Phase 10 144 backend/46 frontend, production build, 36 passing responsive/axe screens and session/socket/two-tab/logout browser checks. |
+| Remaining | Live providers, physical device/accessibility review, hosted load and staging operations. Conditional batching, dark mode and push deferred. |
+| Manual steps | Approved routing host, privacy/stale claims, mobile navigation, review/save, offline and reconnect; see phase reports. |
+| Next | Automatically proceed to authorized Phase 11; no deployment performed. |
+
+## 2026-11-29 · Phase 11 and combined Phases 9–11 completed
+
+| Item | Outcome |
+| --- | --- |
+| Problems discovered | Missing request/delivery/matching/operational analytics and event/replay foundation; an early report used stored rather than effective matched expiry; narrow report tables needed keyboard focus. |
+| Changes implemented | Server-scoped real metrics, bounded UTC filters/trends, accessible impact views, safe CSV including admin operational sections, deterministic retained facts, transactional hooks/replay, isolated data-quality inspection and history-gated baseline demand/surplus forecasts. |
+| Files created/modified/removed | Seven Phase 11 reports, three combined reports, learning documentation, analytics domain/models/tests, inspector/evaluation helpers and updated frontend/API/worker/domain integration. Full working-tree inventory is in 09_10_11_IMPLEMENTATION_SUMMARY.md. None removed. |
+| Reasons | Keep source records authoritative, preserve existing MERN/security/transaction architecture and avoid fabricated impact or unsupported ML. |
+| Security implications | Server-owned role/organization scopes, known filters only, bounded dates/time/query rates, no-store and formula-safe aggregate CSV; sanitized event projections; no arbitrary datasets/model artifact execution or sensitive offline caches. |
+| Database migration requirements | Additive DomainEvent/AnalyticsCursor, optional cancelledAt and receipt donor/unit metadata, measured analytics_creation index. No legacy data rewrite or production database operation. Missing historical values remain unknown. |
+| Environment configuration changes | No new Phase 11 infrastructure or secrets. Existing production secrets, replica set, approved routing and worker configuration remain required. |
+| Commands executed | Isolated test:all, targeted analytics/matching suites, lint/type/format/syntax, production build, Chrome/axe browser verification, all four dependency audits, Docker build/offline smoke, forecast experiment, OpenAPI schema/ref and literal dependency-graph/whitespace checks. |
+| Actual test results | 162 backend tests/14 suites; 50 frontend tests/11 suites; 72 actual browser page/viewport checks with zero reported automated accessibility violations. Build, Docker and static checks passed. Runtime audits and full frontend audit: zero findings; root development tree: 18 moderate. |
+| Remaining issues/blockers | Hosted ingress/cookies, live providers, physical GPS/assistive devices, backup restore and sustained load require staging. Richer ML, batching, partial quantities, dark mode and push remain conditional deferrals. Real-history forecasting suitability is unknown. |
+| Manual verification steps | Compare all role fixtures and CSV to source records; verify failed-job replay, privacy, unknown measurements, unavailable forecasts, offline/reconnect, live consent and coded handovers on staging. See combined reports. |
+| Recommended next phase | Phase 12 readiness work only after authorization; no Phase 12–14 work or deployment started. |
+
+The earlier partial checkpoints remain preserved as history. The user-authorized sequential implementation is finished with the conditional limitations documented, and the working tree remains uncommitted for review.
+
+Final responsive follow-up also verified keyboard skip activation, visible control bounds at 320px, and tile-specific origin-only referrer behavior. Narrow navigation/filter and donor tag/review controls were corrected and the production build, frontend regression, browser suite and Docker build repeated successfully.

@@ -75,7 +75,8 @@ async function recommendations(req, res) {
     { $facet: { tasks: [{ $sort: { pickupEnd: 1, _id: 1 } }, { $skip: skip }, { $limit: limit }], totals: [{ $count: 'count' }] } }
   ];
   const [result] = await Delivery.aggregate(pipeline).option({ maxTimeMS: 3500 });
-  res.json({ tasks: result.tasks, ...pageInfo(result.totals[0]?.count || 0, page, limit) });
+  const ranked = await require('../matching/volunteer').rankTasks(result.tasks, req.user);
+  res.json({ ...ranked, ...pageInfo(ranked.busy ? 0 : result.totals[0]?.count || 0, page, limit) });
 }
 
 async function canAccept(delivery, actor, session) {
@@ -85,6 +86,10 @@ async function canAccept(delivery, actor, session) {
   if (!match.$and.at(-1).$or.length) return false;
   const candidate = await Delivery.exists({ ...match, _id: delivery._id }).session(session);
   if (!candidate) return false;
+  if (profile.routeConsent && process.env.FOODSHARE_OSRM_URL && ['car', 'van'].includes(profile.transportation)) {
+    const current = await Delivery.findById(delivery._id, null, { session }).select('+pickup +dropoff');
+    if (!await require('../matching/volunteer').feasibility(current, profile)) return false;
+  }
   const donation = await Donation.exists(donationWindow(delivery)).session(session);
   if (!donation) return false;
   const result = await VolunteerProfile.updateOne({ _id: profile._id, __v: profile.__v }, { $inc: { __v: 1 } },

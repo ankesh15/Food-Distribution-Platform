@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Box, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Button, Box, CircularProgress, Checkbox, FormControlLabel, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { apiError } from '../../context/AuthContext';
 import { Choices, readable } from '../verificationFields';
 import logistics from '../../../../shared/logistics.json';
@@ -12,7 +12,7 @@ function localTime(value) {
 }
 
 const empty = {
-  transportation: '', capacity: { amount: '', unit: 'servings' },
+  maxRouteMinutes: 120, routeConsent: false, transportation: '', capacity: { amount: '', unit: 'servings' },
   serviceCenter: ['', ''], serviceCity: '', radiusMiles: 10, storage: ['ambient'], availability: []
 };
 
@@ -96,6 +96,10 @@ export default function VolunteerPreferences({ api, onSaved, onVerification }) {
               edit('serviceCenter', [position.coords.longitude.toFixed(2), position.coords.latitude.toFixed(2)]);
             }, () => setError('Enter service center coordinates or grant browser location permission.'))}>Use my area</Button>}
           </Stack>
+          <TextField label="Maximum journey minutes" type="number" required value={form.maxRouteMinutes ?? 120}
+            slotProps={{ htmlInput: { min: 10, max: 480 } }} onChange={event => edit('maxRouteMinutes', Number(event.target.value))} />
+          <FormControlLabel label="Allow the road provider to use my service center and task pickup and drop-off points for journey estimates"
+            control={<Checkbox checked={form.routeConsent === true} onChange={event => edit('routeConsent', event.target.checked)} />} />
           <Typography variant="subtitle2">Availability in your local time zone</Typography>
           {form.availability.map((window, index) => <Stack spacing={2} direction={{ xs: 'column', sm: 'row' }} key={index}>
             {['start', 'end'].map(field => <TextField key={field} fullWidth required type="datetime-local"

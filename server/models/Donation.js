@@ -42,6 +42,7 @@ const donationSchema = new mongoose.Schema({
     type: String,
     enum: rules.allergens
   }],
+  matchRecommendation: { type: mongoose.Schema.Types.ObjectId, ref: 'Recommendation', select: false },
   delivery: { type: mongoose.Schema.Types.ObjectId, ref: 'Delivery', select: false },
   organization: { type: mongoose.Schema.Types.ObjectId, ref: 'Organization', select: false },
   safety: new mongoose.Schema({
@@ -124,6 +125,7 @@ const donationSchema = new mongoose.Schema({
     default: 'available'
   },
   expiredAt: Date,
+  cancelledAt: Date,
   pendingDelivery: {
     type: new mongoose.Schema({ listing: Boolean, claim: Boolean }, { _id: false }), select: false
   },
@@ -184,6 +186,9 @@ donationSchema.index({ "claimedBy.recipient": 1, "claimedBy.claimedAt": -1 });
 donationSchema.index({ status: 1, expiryDate: 1, createdAt: -1 });
 donationSchema.index({ donor: 1, createdAt: -1 });
 
+// Bounded global analytics cohorts; execution-stat fixture is in analytics.test.js.
+donationSchema.index({ createdAt: 1, _id: 1 }, { name: 'analytics_creation' });
+
 // Text index for search by title and description
 donationSchema.index({ title: "text", description: "text" });
 donationSchema.index({ 'images.url': 1 }, { sparse: true });
@@ -227,6 +232,7 @@ donationSchema.set('toJSON', { virtuals: true, transform(doc, value) {
   delete value.pendingDelivery;
   delete value.organization;
   delete value.delivery;
+  delete value.matchRecommendation;
   if (value.safetyHold) value.safetyRestricted = true;
   delete value.safetyHold;
   return value;

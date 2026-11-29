@@ -8,6 +8,11 @@ router.use(authenticateToken);
 router.param('id', validId);
 router.get('/', listValidation, query('request').optional().isMongoId(), validate, controller.list);
 router.post('/', requireRecipient, [
+  body('expiresAt').optional().isISO8601().bail().custom(value => Date.parse(value) > Date.now()),
+  body('structuredQuantity').optional().isObject(),
+  body('structuredQuantity.amount').if(body('structuredQuantity').exists()).isFloat({ min: 0.1, max: 100000 }),
+  body('structuredQuantity.unit').if(body('structuredQuantity').exists()).isIn(require('../../../shared/food-safety.json').units),
+  body('structuredQuantity.peopleServed').optional().isInt({ min: 1, max: 100000 }),
   body('title').isString().bail().trim().isLength({ min: 1, max: 100 }),
   body('quantity').isString().bail().trim().isLength({ min: 1, max: 80 }),
   body('location').isString().bail().trim().isLength({ min: 1, max: 200 }),

@@ -1,3 +1,4 @@
+import AppearancePreferences from '../components/AppearancePreferences';
 import DeviceSessions from '../components/DeviceSessions';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -523,6 +524,7 @@ const Profile = () => {
         </Grid>
       </Grid>
 
+      <AppearancePreferences />
       <DeviceSessions />
 
       {/* Save Button (Action Bar) */}

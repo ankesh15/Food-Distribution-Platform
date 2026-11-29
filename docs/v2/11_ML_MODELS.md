@@ -1,0 +1,11 @@
+# Baseline model implementation
+
+`server/domains/analytics/forecast.js` implements historical average, rolling seven-day average and seven-day seasonal naive. Inputs are finite nonnegative daily activity values, at most 366 days, obtained by the scoped server pipeline. No user-supplied executable feature/model/artifact is accepted. There is no pickle loading, external service or arbitrary filesystem model path.
+
+Chronological split: floor(70%) training, then through floor(85%) validation, then remaining holdout. Validation selects the smallest MAE with a stable method-name tie break. One-step validation/test predictions can use only training data and observations already seen before that particular prediction. The chosen method is frozen before holdout evaluation; changing future holdout values cannot change validation results. Historical-average evaluation uses the preceding training mean; rolling methods update from observed days. For the seven-day forward projection, the selected baseline uses the full observed series and its own previous predictions when necessary.
+
+MAE = Σ|actual−predicted|/n. RMSE = sqrt(Σ(actual−predicted)²/n). The empirical 90th percentile absolute holdout error defines a nonnegative displayed lower/upper band. It is explicitly **not** a calibrated seven-day prediction interval. Annual seasonality, holidays, causality, live traffic and demographic attributes are not modeled.
+
+Metadata includes method, fixed preprocessing/model version, training timestamp, source coverage, chronological split counts, validation metrics, holdout metrics and horizon dates. Models are deterministic and recomputed on authenticated bounded reads; there is no silently replaced persisted artifact. Operators should compare evaluation error and coverage across saved aggregate reports and authorize richer models only when they outperform these baselines on untouched chronology. Formal drift detection and automated promotion are deferred because no richer model is deployed.
+
+The API distinguishes available, insufficient-data, invalid request and infrastructure failure. Failures receive existing sanitized HTTP errors; the UI shows the reason and retry. Safety checks and claim authorization never consult a prediction.

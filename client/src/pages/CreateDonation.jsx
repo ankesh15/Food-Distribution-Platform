@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  Dialog, DialogTitle, DialogContent, DialogActions,
   Container,
   Typography,
   Box,
@@ -58,6 +59,7 @@ const CreateDonation = () => {
     });
     return () => controller.abort();
   }, [id, getDonationById, user._id, editAttempt]);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState('');
@@ -207,8 +209,9 @@ const CreateDonation = () => {
     return null;
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, confirmed = false) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
 
     const validationError = validateForm();
@@ -217,6 +220,8 @@ const CreateDonation = () => {
       return;
     }
 
+    if (!confirmed) { setReviewOpen(true); return; }
+    setReviewOpen(false);
     setLoading(true);
     try {
       const payload = {
@@ -260,6 +265,24 @@ const CreateDonation = () => {
 
   return (
     <LocalizationProvider dateAdapter={AdapterDateFns}>
+      <Dialog open={reviewOpen} onClose={() => setReviewOpen(false)} aria-labelledby="review-food-title" fullWidth maxWidth="sm">
+        <DialogTitle id="review-food-title">Review your donation</DialogTitle>
+        <DialogContent>
+          <Stack spacing={1.5}>
+            <Typography fontWeight={700}>{formData.title}</Typography>
+            <Typography>{formData.quantity.amount} {formData.quantity.unit} · {formData.foodType}</Typography>
+            <Typography>{formData.safety?.dietary} · {formData.safety?.storage} · {formData.safety?.packaging}</Typography>
+            <Typography>Allergens · {formData.allergens.length ? formData.allergens.join(', ') : 'Unknown'}</Typography>
+            <Typography>Safe consumption deadline · {new Date(formData.expiryDate).toLocaleString()}</Typography>
+            <Typography>Pickup · {new Date(formData.pickupWindow.startTime).toLocaleString()} – {new Date(formData.pickupWindow.endTime).toLocaleString()}</Typography>
+            <Typography>{formData.location.address.street}, {formData.location.address.city}</Typography>
+            <Alert severity="info">Confirm the handling information and collection window before publishing.</Alert>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}><Button onClick={() => setReviewOpen(false)}>Back to edit</Button>
+          <Button variant="contained" disabled={loading} onClick={event => handleSubmit(event, true)}>Confirm and save donation</Button></DialogActions>
+      </Dialog>
+
       <Box sx={{ width: '100%' }}>
         {/* Navigation Action */}
         <Box sx={{ mb: 4 }}>
@@ -635,7 +658,7 @@ const CreateDonation = () => {
                     sx={{ mb: 3 }}
                   />
 
-                  <Box sx={{ display: 'flex', gap: 1.5, mb: 2.5, alignItems: 'center' }}>
+                  <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, mb: 2.5, alignItems: { xs: 'stretch', sm: 'center' } }}>
                     <TextField
                       label="Add Keyword Tag"
                       placeholder="e.g., refrigerated, organic"
@@ -643,7 +666,7 @@ const CreateDonation = () => {
                       onChange={(e) => setNewTag(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddTag())}
                       size="small"
-                      sx={{ minWidth: 200 }}
+                      sx={{ minWidth: 0, width: { xs: '100%', sm: 240 } }}
                     />
                     <Button
                       variant="outlined"
@@ -672,7 +695,7 @@ const CreateDonation = () => {
                 {/* Submissions Control */}
                 <Grid size={{ xs: 12 }} >
                   <Divider sx={{ my: 2 }} />
-                  <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', mt: 1 }}>
+                  <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end', flexWrap: 'wrap', mt: 1 }}>
                     <Button
                       variant="outlined"
                       onClick={() => navigate('/dashboard')}

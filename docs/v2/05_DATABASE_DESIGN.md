@@ -53,3 +53,7 @@ The tool expects `FOODSHARE_AUDIT_URI` and `FOODSHARE_AUDIT_DB`. These variables
 5. For rollback, redeploy the previous application revision and leave the additive indexes in place until their removal is separately approved. The older release can read persisted statuses, references and inbox rows. If a separately approved data repair later needs reversal, use its inverse updates or the verified backup in an isolated recovery instance and reconcile legitimate writes made after the backup before restoring any production data.
 
 [Backend architecture](05_ARCHITECTURE.md) · [Deployment guide](../DEPLOYMENT.md)
+
+## 2026-11-29 additive schema and reporting changes
+
+MatchingPreferences has private owner uniqueness; Recommendation receipts retain 90 days and link the winning claim. Optional request measurements/restrictions/expiry and volunteer route consent preserve legacy records. DomainEvent records sanitized deterministic facts for 400 days; AnalyticsCursor maintains bounded replay. Donation adds optional cancelledAt and a measured analytics_creation index on createdAt/_id. The isolated 2,000-row explain fixture examined 10 documents and 10 keys for 10 selected records, versus 2,000 documents under a natural scan. Existing geospatial index now supplies a conservative prefilter followed by coarse privacy checks; the focused fixture examined one document/two keys for one result. No production indexes were altered in this session. See 11_DATA_ENGINEERING.md for backups, additive rollout, missing legacy fields, replay and non-destructive rollback.

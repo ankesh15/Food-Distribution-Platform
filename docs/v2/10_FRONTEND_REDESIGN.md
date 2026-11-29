@@ -1,0 +1,15 @@
+# Phase 10 frontend redesign
+
+29 November 2026. Implemented and regression verified.
+
+The reusable emerald/neutral theme, role sidebar/mobile navigation, breadcrumbs, density preference, connection banner and lazy page boundaries modernize every existing authenticated screen. A rebuilt landing page explains real workflows, role onboarding and safety, using stored public totals and no fabricated partners or testimonials. Profile, security, notification, verification, incident and logistics workflows retain their working APIs. Donor overview adds status filtering and quick actions; create/edit includes final review before writing. Admin exposes protected worker health and matching configuration. Maps retain coarse public pins, clustering, radius and list alternatives. Recovery forms add password visibility and requirements. Installable manifest/icons, static offline fallback and public-only cache preserve server-confirmed mutations.
+
+Created: design theme/navigation/tests, AppearancePreferences, ConnectionStatus, OperationsHealth, service-worker.js, offline.html/css, verify-browser.js, five Phase 10 reports and screenshots. Modified: App, index, manifest/icons, shared layout/Navbar, Home, Dashboard, registration/recovery/profile/create/admin and workflow tests. No application files removed. Added axe-core as a development-only accessibility test dependency with reproducible root lockfile. No runtime UI dependency added.
+
+Verification: **144 backend tests / 12 suites, 46 frontend tests / 10 suites**, production build and **36 real-browser responsive/accessibility checks** passed. Initial contrast failures were fixed before the passing rerun. Review covered role links, review-before-write, offline exclusions and private-data caching. See accessibility and performance reports for exact scope and limitations. Live geolocation/routing and physical devices remain staging verification. Light-only mode is intentional; full dark mode and push subscriptions are deferred conditional capabilities. No database migration or new deployment secrets. Service-worker updates require no-cache headers, implemented in production Express hosting.
+
+Commands: isolated npm test, test:client, build, node scripts/verify-browser.js; frontend lint/types/server syntax and final formatting are repeated in the combined verification. No production infrastructure or real messages were used. Before/after screenshot pairing is unavailable; screenshots are of the actual current build.
+
+Manual verification: inspect phone navigation, keyboard focus, create→review→save, route error states, notification links, consent withdrawal, offline fallback and reconnect. Recommended continuation: already-authorized Phase 11; do not deploy without the separate staging/readiness checks.
+
+Final combined review extends responsive checks to actual visible control bounds and keyboard skip activation. It corrected the 320px top navigation/filter controls and donor tag/review action layout, and set origin-only referrer policy specifically on tile images to satisfy the reviewed provider policy without relaxing global referrer protection.

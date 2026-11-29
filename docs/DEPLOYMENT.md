@@ -100,3 +100,11 @@ The map loads OpenStreetMap tiles and fonts load from Google. The food feed rema
 Claims can be made in advance. Pickup requires the active window and unexpired food, and completion requires pickup. Elapsed, uncollected claims stay in history as expired and leave the active board. Donors can cancel before pickup. Automatic and manual pickup reminders use the same durable job keys per pickup and channel. The manual endpoint reports provider acceptance observed during the request and a separate queued count. The pickup board shows direct participant pickups. The inactive-user email endpoint returns 501.
 
 Volunteer delivery under `/deliveries` requires a MongoDB replica set or sharded cluster for transactional writes. Use HTTPS for browser geolocation. Set the optional `FOODSHARE_OSRM_URL` to a trusted HTTPS OSRM base URL for road overlays on mapped car and van tasks. Use a provider approved to receive pickup and drop-off coordinates. See the [logistics security and staging procedures](v2/08_VOLUNTEER_AND_LOGISTICS.md#deployment-and-manual-verification).
+
+## Matching, offline support and analytics rollout
+
+Review docs/v2/09_10_11_IMPLEMENTATION_SUMMARY.md and 11_DATA_ENGINEERING.md before deployment. Optional FOODSHARE_MATCH_WEIGHTS controls validated ranking. Use an approved FOODSHARE_OSRM_URL and explain routing-coordinate consent; no public routing host is automatically configured. Existing production secrets, SMTP, MFA, verification encryption, HTTPS/cookies and replica-set requirements still apply.
+
+The worker schedules analytics-maintenance every five minutes with existing bounded retries. Analytics remains source-backed while it is unavailable. Confirm additive collection/index initialization, retention, queue health and read-only data quality on a sanitized restore. Serve service-worker.js and manifest.json with no-cache update headers; APIs/uploads must bypass edge caches. The worker deliberately caches no private API responses or uploaded images. Test offline fallback and logout in staging.
+
+Runtime dependency audits, local builds and synthetic tests do not replace staging provider delivery, backup/restore, actual device geolocation, load testing or legal food-safety review. Richer ML, multi-donation courier batching, full dark theme and push notifications remain explicitly deferred.

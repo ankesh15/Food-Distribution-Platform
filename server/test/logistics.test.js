@@ -214,11 +214,11 @@ test('routing uses the configured provider and is scoped to active participants'
   process.env.FOODSHARE_OSRM_URL = 'https://routing.example.invalid/osrm';
   const coordinates = [[73.85, 18.52], [73.87, 18.53]];
   const fetch = jest.spyOn(global, 'fetch').mockResolvedValue(new Response(JSON.stringify({
-    code: 'Ok', routes: [{ distance: 5000, geometry: { type: 'LineString', coordinates } }]
+    code: 'Ok', routes: [{ distance: 5000, duration: 600, geometry: { type: 'LineString', coordinates } }]
   })));
   await read(delivery, outsider, '/route').expect(404);
   expect(fetch).not.toHaveBeenCalled();
-  expect((await read(delivery, donor, '/route').expect(200)).body.route).toEqual({ coordinates, distanceMeters: 5000 });
+  expect((await read(delivery, donor, '/route').expect(200)).body.route).toEqual({ coordinates, distanceMeters: 5000, durationSeconds: 600 });
   const [endpoint, settings] = fetch.mock.calls[0];
   expect(endpoint.origin).toBe(process.env.FOODSHARE_OSRM_URL.split('/osrm')[0]);
   expect(endpoint.pathname).toMatch(/^\/osrm\/route\/v1\/driving\//);
@@ -292,4 +292,49 @@ test('a food safety hold stops tracking and prevents code redemption during an a
   await perform(delivery, 'pickup', first, { code: issued }).expect(409);
   await perform(delivery, 'reassign', alternateRecipient, { reason: 'Cannot move held food' }).expect(409);
   await perform(delivery, 'cancel', alternateRecipient, { reason: 'Food is held for review' }).expect(200);
+});
+
+test('complete matching-to-delivery and direct pickup update scoped analytics and durable facts', async () => {
+  const receiver = alternateRecipient;
+  const routing = require('../domains/matching/routing');
+  process.env.FOODSHARE_OSRM_URL = 'https://routing.example.invalid';
+  jest.spyOn(routing, 'road').mockResolvedValue({ durationSeconds: 120, distanceMeters: 800, coordinates: [[18.52,73.85],[18.53,73.87]] });
+  const time = Date.now();
+  const payload = {
+    title: 'Combined workflow fixture', description: 'Controlled end-to-end food handover', foodType: 'produce',
+    quantity: { amount: 4, unit: 'servings' }, allergens: ['none'],
+    preparationDate: new Date(time-3600000), expiryDate: new Date(time+7200000),
+    pickupWindow: { startTime: new Date(time-60000), endTime: new Date(time+3600000) },
+    location: { address: { street:'1 Fixture Road',city:'Pune',state:'MH',zipCode:'411001',country:'India' }, coordinates:{type:'Point',coordinates:[73.85,18.52]} },
+    safety: { dietary:'vegetarian',storage:'refrigerated',packaging:'sealed',handlingAcknowledged:true }
+  };
+  const { body:{ donation } } = await post('/donations',donor,payload).expect(201);
+  await api('put','/matching/preferences',receiver).send({ origin:[73.87,18.53],radiusMiles:20,maxTravelMinutes:30,handlingMinutes:5,
+    capacity:{amount:10,unit:'servings'},categories:['produce'],storage:['refrigerated'],excludedAllergens:[],vegetarianOnly:true,routeConsent:true }).expect(200);
+  const recommendations=(await api('get','/matching',receiver).expect(200)).body.recommendations;
+  expect(recommendations.some(item=>item._id===donation._id)).toBe(true);
+  await post(`/matching/${donation._id}/claim`,receiver).expect(200);
+  const task=(await post('/deliveries',receiver,{donationId:donation._id,destination}).expect(201)).body.delivery;
+  await api('put','/deliveries/volunteer/profile',first).send(preferences({routeConsent:true,maxRouteMinutes:120})).expect(200);
+  expect((await api('get','/deliveries/recommendations',first).expect(200)).body.tasks.some(item=>item._id===task._id)).toBe(true);
+  await perform(task,'accept',first).expect(200);
+  const plan=(await read(task,first,'/plan').expect(200)).body;
+  expect(plan.feasible).toBe(true);expect(plan.stops.map(stop=>stop.kind)).toEqual(['pickup','drop-off']);
+  const consent=(await api('put',`/deliveries/${task._id}/tracking/consent`,first).send({enabled:true}).expect(200)).body;
+  await api('put',`/deliveries/${task._id}/tracking`,first).send({consentId:consent.consentId,coordinates:[73.85,18.52],accuracy:10,capturedAt:new Date().toISOString()}).expect(204);
+  expect((await read(task,receiver,'/tracking').expect(200)).body.freshness).toBe('live');
+  const pickup=(await proof(task,'pickup',donor).expect(201)).body.code;
+  await perform(task,'pickup',first,{code:pickup}).expect(200);await perform(task,'transit',first).expect(200);
+  const code=(await proof(task,'deliver',receiver).expect(201)).body.code;
+  await perform(task,'deliver',first,{code}).expect(200);
+  expect((await Donation.findById(donation._id)).status).toBe('completed');
+  expect((await read(task,receiver,'/tracking').expect(200)).body.location).toBeNull();
+  const direct=await newDonation(undefined, receiver);
+  await post(`/donations/${direct._id}/pickup`,receiver).expect(200);await post(`/donations/${direct._id}/complete`,receiver).expect(200);
+  for(const actor of [donor,receiver,first,admin]) {
+    const response=(await api('get','/analytics/summary',actor).expect(200)).body;
+    expect(actor.user.role==='volunteer'?response.deliveries.states.delivered:response.donations.states.completed).toBeGreaterThanOrEqual(1);
+  }
+  expect(await require('../models/Notification').countDocuments({donationId:donation._id})).toBeGreaterThan(0);
+  expect(await require('../models/DomainEvent').countDocuments({source:donation._id,kind:'donation-completed'})).toBe(1);
 });

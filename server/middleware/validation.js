@@ -15,7 +15,7 @@ const listValidation = [
   query('limit').optional().isInt({ min: 1, max: 100 }),
   query('search').optional().isString().isLength({ max: 100 }),
   query('status').optional().isIn(statuses), query('foodType').optional().isIn(foodTypes),
-  query('sortBy').optional().isIn(['createdAt', 'expiryDate', 'pickupWindow.startTime', 'title', 'isUrgent']),
+  query('sortBy').optional().isIn(['createdAt', 'expiryDate', 'pickupWindow.startTime', 'title', 'isUrgent', 'distance']),
   query('sortOrder').optional().isIn(['asc', 'desc']),
   query('role').optional().isIn(['donor', 'recipient', 'volunteer', 'admin']),
   ...['isUrgent', 'isActive'].map(key => query(key).optional().isIn(['true', 'false'])),
@@ -23,6 +23,14 @@ const listValidation = [
   ...['donor', 'recipient', 'volunteer'].map(key => query(key).optional().isMongoId()),
   query('latitude').optional().isFloat({ min: -90, max: 90 }),
   query('longitude').optional().isFloat({ min: -180, max: 180 }),
+  ...['west', 'east'].map(key => query(key).optional().isFloat({ min: -180, max: 180 })),
+  ...['south', 'north'].map(key => query(key).optional().isFloat({ min: -90, max: 90 })),
+  query().custom(value => {
+    const keys = ['west', 'east', 'south', 'north'];
+    const count = keys.filter(key => value[key] !== undefined).length;
+    return (!count || (count === 4 && Number(value.west) < Number(value.east) && Number(value.south) < Number(value.north))) &&
+      (value.sortBy !== 'distance' || value.latitude !== undefined);
+  }).withMessage('Provide an ordered viewport and coordinates for distance sorting'),
   query('maxDistance').optional().isFloat({ min: 0.1, max: 100 }),
   query().custom(value => (value.latitude === undefined) === (value.longitude === undefined)).withMessage('Provide both latitude and longitude'),
   validate

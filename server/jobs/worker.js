@@ -2,7 +2,7 @@ const { enqueue, processOne } = require('./queue');
 const { writeLog, errorName } = require('../utils/logger');
 
 const minute = 60_000;
-const intervals = { 'donation-maintenance': minute, retention: 60 * minute };
+const intervals = { 'donation-maintenance': minute, retention: 60 * minute, 'analytics-maintenance': 5 * minute };
 
 function createWorker(handlers, { enabled = true, interval = 1000, clock = () => new Date() } = {}) {
   let timer;

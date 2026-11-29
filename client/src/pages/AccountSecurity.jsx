@@ -11,6 +11,7 @@ const titles = {
 };
 export default function AccountSecurity({ action }) {
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token'));
+  const [visible, setVisible] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -43,9 +44,11 @@ export default function AccountSecurity({ action }) {
         {result && <Alert severity="success">{result}</Alert>}
         {!linkAction && <TextField label="Email address" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />}
         {linkAction && !result && <>
-          <TextField label="New password" type="password" autoComplete="new-password" required value={password} onChange={event => setPassword(event.target.value)} />
-          <TextField label="Confirm new password" type="password" autoComplete="new-password" required value={confirmation} onChange={event => setConfirmation(event.target.value)} />
+          <TextField label="New password" type={visible ? "text" : "password"} autoComplete="new-password" required value={password} onChange={event => setPassword(event.target.value)} />
+          <TextField label="Confirm new password" type={visible ? "text" : "password"} autoComplete="new-password" required value={confirmation} onChange={event => setConfirmation(event.target.value)} />
         </>}
+        {linkAction && !result && <><Typography variant="body2">Use 8 or more characters, up to 72 UTF-8 bytes.</Typography>
+          <Button onClick={() => setVisible(value => !value)} aria-pressed={visible}>{visible ? 'Hide passwords' : 'Show passwords'}</Button></>}
         {!(linkAction && result) && <Button type="submit" variant="contained" disabled={busy}>{busy ? 'Working…' : linkAction ? titles[action] : 'Send email'}</Button>}
         <Button component={Link} to="/login">Back to sign in</Button>
       </Stack>

@@ -13,7 +13,7 @@ import Requests from './Requests';
 const mockAuth = { user: null, api: { get: vi.fn(), post: vi.fn() }, getDonations: vi.fn(), getDonationById: vi.fn(), claimDonation: vi.fn(), login: vi.fn(), clearError: vi.fn(), changePassword: vi.fn(), updateProfile: vi.fn(), logout: vi.fn(), error: null };
 vi.mock('../context/AuthContext', () => ({ useAuth: () => mockAuth, apiError: error => error.message }));
 vi.mock('../context/TrackingContext', () => ({ useTracking: () => ({ activeDeliveries: [], refresh: vi.fn() }) }));
-vi.mock('react-leaflet', () => ({ MapContainer: ({ children }) => <div>{children}</div>, TileLayer: () => null, CircleMarker: ({ children }) => <div>{children}</div>, Popup: ({ children }) => <div>{children}</div> }));
+vi.mock('react-leaflet', () => ({ useMapEvents: () => ({ getZoom: () => 11 }), Circle: () => null, MapContainer: ({ children }) => <div>{children}</div>, TileLayer: () => null, CircleMarker: ({ children }) => <div>{children}</div>, Popup: ({ children }) => <div>{children}</div> }));
 const renderRoute = (element, path = '/', route = '/') => render(<MemoryRouter initialEntries={[path]}><Routes><Route path={route} element={element} /></Routes></MemoryRouter>);
 const donation = { _id: 'food', title: 'Community vegetables', status: 'available', foodType: 'produce', description: 'Freshly packed vegetables', quantity: { amount: 2, unit: 'kilograms' }, preparationDate: new Date().toISOString(), expiryDate: new Date(Date.now() + 86400000).toISOString(), pickupWindow: { startTime: new Date().toISOString(), endTime: new Date(Date.now() + 3600000).toISOString() }, location: { address: { street: '12 Lane', city: 'Pune' } }, donor: { _id: 'donor', profile: { firstName: 'Donor' } } };
 beforeEach(() => { vi.clearAllMocks(); mockAuth.user = null; mockAuth.getDonations.mockResolvedValue({ donations: [], total: 0, totalPages: 0 }); mockAuth.getDonationById.mockResolvedValue({ donation }); });
@@ -151,4 +151,28 @@ test('registration explains mismatched passwords inline without submitting', asy
   fireEvent.click(screen.getByRole('button', { name: 'Create Account' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Passwords do not match');
   expect(mockAuth.register).not.toHaveBeenCalled();
+});
+
+test('public onboarding accepts volunteer intent and ignores administrator escalation', () => {
+  const view = renderRoute(<Register />, '/register?role=volunteer', '/register');
+  expect(screen.getByRole('combobox')).toHaveTextContent(/volunteer/i);
+  view.unmount();
+  renderRoute(<Register />, '/register?role=admin', '/register');
+  expect(screen.getByRole('combobox')).toHaveTextContent(/donor/i);
+});
+
+test('editing a donation requires a final review before the server write', async () => {
+  mockAuth.user = { _id: 'donor', role: 'donor' };
+  mockAuth.updateDonation = vi.fn().mockResolvedValue({ success: false, error: 'Controlled save failure' });
+  mockAuth.getDonationById.mockResolvedValue({ donation: { ...donation,
+    location: { address: { street: '12 Lane', city: 'Pune', state: 'MH', zipCode: '411001', country: 'India' } },
+    safety: { dietary: 'vegetarian', storage: 'ambient', packaging: 'sealed', handlingAcknowledged: true }
+  } });
+  renderRoute(<CreateDonation />, '/donations/food/edit', '/donations/:id/edit');
+  fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
+  expect(await screen.findByRole('dialog', { name: 'Review your donation' })).toBeInTheDocument();
+  expect(mockAuth.updateDonation).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm and save donation' }));
+  expect(await screen.findByText('Controlled save failure')).toBeInTheDocument();
+  expect(mockAuth.updateDonation).toHaveBeenCalledTimes(1);
 });

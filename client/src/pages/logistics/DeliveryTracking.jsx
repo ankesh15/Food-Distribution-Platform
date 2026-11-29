@@ -35,7 +35,7 @@ function Map({ pickup, dropoff, fix, route }) {
   if (!bounds.length) return null;
   return <MapContainer center={bounds[0]} zoom={13} scrollWheelZoom={false} style={{ height: 330, width: '100%', borderRadius: 10 }}>
     <Viewport points={bounds} />
-    <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    <TileLayer referrerPolicy="origin" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
       url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
     {line.length > 0 && <Polyline positions={line} pathOptions={{ color: '#047857' }} />}
     {pins.map(pin => <CircleMarker center={pin.point} key={pin.title} radius={8} pathOptions={{ color: pin.color || '#047857' }}>
@@ -57,6 +57,7 @@ export default function DeliveryTracking({ api, delivery, volunteer }) {
   const [error, setError] = useState('');
   const [route, setRoute] = useState(null);
   const [routeMessage, setRouteMessage] = useState('');
+  const [plan, setPlan] = useState(null);
   const [routeBusy, setRouteBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [pendingConsent, setPendingConsent] = useState(false);
@@ -179,7 +180,16 @@ export default function DeliveryTracking({ api, delivery, volunteer }) {
       </Typography>
       <Button onClick={loadRoute} disabled={routeBusy || tracking?.available === false} sx={{ alignSelf: 'start' }}>Show road route</Button>
       {routeMessage && <Alert severity="info">{routeMessage}</Alert>}
-      {route && <Typography variant="body2">Route distance · {(route.distanceMeters / 1000).toFixed(1)} km</Typography>}
+      {route && <Typography variant="body2">Route distance · {(route.distanceMeters / 1000).toFixed(1)} km · estimated {Math.ceil(route.durationSeconds / 60)} minutes</Typography>}
+      <Button onClick={async () => {
+        try { setPlan((await api.get(`/deliveries/${id}/plan`)).data); }
+        catch (error) { setRouteMessage(apiError(error)); }
+      }} sx={{ alignSelf: 'start' }}>Check remaining stops</Button>
+      {plan && <Alert severity={plan.feasible ? 'info' : 'warning'}>
+        {plan.feasible ? `Estimated finish ${new Date(plan.estimatedCompletion).toLocaleString()}` : 'The remaining journey cannot be confirmed as feasible.'}
+        {plan.stops?.map((stop, index) => <Typography key={stop.kind} variant="body2">{index + 1}. {stop.kind} · {new Date(stop.estimatedAt).toLocaleTimeString()}</Typography>)}
+        {plan.assumption}
+      </Alert>}
       <Map pickup={pickup} dropoff={dropoff} fix={fix} route={route} />
     </Stack>
   </Paper>;

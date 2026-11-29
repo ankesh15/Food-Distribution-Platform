@@ -42,7 +42,7 @@ const Register = () => {
     confirmPassword: '',
     firstName: '',
     lastName: '',
-    role: 'donor',
+    role: ['donor', 'recipient', 'volunteer'].includes(new URLSearchParams(location.search).get('role')) ? new URLSearchParams(location.search).get('role') : 'donor',
     phone: '',
     organization: '',
     address: '',

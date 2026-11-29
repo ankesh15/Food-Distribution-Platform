@@ -2,7 +2,7 @@ const FoodRequest = require('../../models/FoodRequest');
 const { HttpError } = require('../../utils/httpError');
 const { mutateWithInbox } = require('../notifications/delivery');
 
-const fields = ['title', 'description', 'foodType', 'quantity', 'location', 'publicArea', 'urgency'];
+const fields = ['title', 'description', 'foodType', 'quantity', 'location', 'publicArea', 'urgency', 'expiresAt', 'structuredQuantity', 'requirements'];
 const names = 'profile.firstName profile.lastName profile.organization';
 const pageSize = 20;
 
@@ -30,14 +30,20 @@ async function list({ page = 1, request }, actor) {
   return { requests: records, totalPages: Math.ceil(total / pageSize), total };
 }
 
-function create(body, actor) {
-  return FoodRequest.create({ ...Object.fromEntries(fields.filter(key => body[key] !== undefined).map(key => [key, body[key]])), recipient: actor._id });
+async function create(body, actor) {
+  if (body.requirements !== undefined) body = { ...body, requirements: require('../matching/demand').validateDemand(body.requirements) };
+  return require('../../utils/transaction').atomicWhenSupported(FoodRequest.db, async session => {
+    const [record] = await FoodRequest.create([{ ...Object.fromEntries(fields.filter(key => body[key] !== undefined).map(key => [key, body[key]])), recipient: actor._id }], { session });
+    await require('../analytics/events').record('request-created', record._id, record.createdAt, { category: record.foodType }, session);
+    record.$session(null); return record;
+  });
 }
 
 function change(id, actor, action, io, requestId) {
   const recipient = actor._id;
   return mutateWithInbox(io, requestId, async session => {
     const scope = { _id: id };
+    if (action === 'committed') scope.$or = [{ expiresAt: { $exists: false } }, { expiresAt: { $gt: new Date() } }];
     let updates;
     switch (action) {
       case 'committed':
@@ -50,11 +56,13 @@ function change(id, actor, action, io, requestId) {
         break;
       default:
         Object.assign(scope, { recipient, status: { $in: action === 'filled' ? ['committed'] : ['open', 'committed'] } });
-        updates = { $set: { status: action } };
+        updates = { $set: { status: action, ...(action === 'filled' ? { fulfilledAt: new Date() } : {}) } };
     }
     // Reopening needs the previous participant so that both people can be notified.
+    updates.$inc = { __v: 1 };
     const record = await FoodRequest.findOneAndUpdate(scope, updates, { new: action !== 'open', runValidators: true, session });
     if (!record) throw new HttpError(409, conflicts[action]);
+    if (action === 'filled') await require('../analytics/events').record('request-filled', record._id, record.fulfilledAt, { category: record.foodType }, session);
     const { title, message } = notice(action, record.title);
     let result = record;
     if (action === 'open') {

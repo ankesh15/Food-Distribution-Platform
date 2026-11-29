@@ -121,7 +121,7 @@ const Donations = () => {
       {/* Modern Filter Card */}
       <Card sx={{ mb: 4, p: 2.5, border: '1px solid #e2e8f0', bgcolor: 'white', borderRadius: 3 }}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="center">
-          <Box component="form" onSubmit={handleSearchSubmit} sx={{ flex: 1, display: 'flex', gap: 1.5, width: '100%' }}>
+          <Box component="form" onSubmit={handleSearchSubmit} sx={{ flex: 1, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 1.5, width: '100%' }}>
             <TextField
               label="Search food or city"
               placeholder="Search food or city…"
@@ -141,8 +141,8 @@ const Donations = () => {
               Search
             </Button>
           </Box>
-          <Stack direction="row" spacing={2} sx={{ width: { xs: '100%', md: 'auto' } }}>
-            <FormControl size="small" sx={{ minWidth: 150, flexGrow: 1 }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ width: { xs: '100%', md: 'auto' } }}>
+            <FormControl size="small" sx={{ minWidth: { xs: 0, sm: 150 }, flexGrow: 1 }}>
               <InputLabel id="label-category">Category</InputLabel>
               <Select labelId="label-category"
                 value={foodTypeFilter}
@@ -158,7 +158,7 @@ const Donations = () => {
                 ))}
               </Select>
             </FormControl>
-            <FormControl size="small" sx={{ minWidth: 130, flexGrow: 1 }}>
+            <FormControl size="small" sx={{ minWidth: { xs: 0, sm: 130 }, flexGrow: 1 }}>
               <InputLabel id="label-status">Status</InputLabel>
               <Select labelId="label-status"
                 value={statusFilter}
@@ -278,7 +278,7 @@ const Donations = () => {
                         </Typography>
                       </Box>
                       {donation.donor && (
-                        <Typography variant="caption" sx={{ color: '#94a3b8', display: 'block', mt: 0.5 }}>
+                        <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5 }}>
                           By: {donation.donor.profile?.firstName} {donation.donor.profile?.lastName}
                           {donation.donor.profile?.organization && ` (${donation.donor.profile.organization})`}
                         </Typography>

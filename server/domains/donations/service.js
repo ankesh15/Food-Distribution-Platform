@@ -53,6 +53,7 @@ async function create(body, actor) {
   await atomicWhenSupported(Donation.db, async session => {
     await donorEligibility(donation, session, true);
     await donation.save({ session });
+    await require('../analytics/events').donationFacts(donation, session);
     await persistDonationDelivery(donation, 'listing', session);
   });
   donation.$session(null);
@@ -86,7 +87,11 @@ async function edit(id, body, actor) {
 async function remove(id, actor) {
   const donation = await repo.find(id);
   authorize('delete', donation, actor);
-  requireChange('delete', await repo.modify('delete', donation, actor, new Date()));
+  await atomicWhenSupported(Donation.db, async session => {
+    await require('../analytics/events').donationFacts(donation, session);
+    await require('../analytics/events').record('donation-deleted', donation._id, new Date(), {}, session);
+    requireChange('delete', await repo.modify('delete', donation, actor, new Date(), undefined, session));
+  });
 }
 
 const actionTitles = { claim: 'Donation claimed', pickup: 'Food picked up', complete: 'Donation completed', cancel: 'Donation cancelled' };
@@ -96,20 +101,22 @@ function notice(action, donation) {
   return { users: [donation.donor, donation.claimedBy?.recipient], title: actionTitles[action], message, donationId: donation._id };
 }
 
-async function change(action, id, actor, io, requestId) {
+async function change(action, id, actor, io, requestId, eligibility) {
   const donation = await mutateWithInbox(io, requestId, async session => {
     async function attempt() {
       const existing = await repo.find(id, session);
       authorize(action, existing, actor);
+      const matchMetadata = eligibility ? await eligibility(existing, session) : {};
       if (['claim', 'pickup'].includes(action) && existing.status === (action === 'claim' ? 'available' : 'claimed')) {
         await checkHandover(existing, actor, session);
       }
       const now = new Date();
-      return repo.modify(action, existing, actor, now, transition(action, actor, now), session);
+      return repo.modify(action, existing, actor, now, { ...transition(action, actor, now), ...matchMetadata }, session);
     }
     let updated = await attempt();
     if (!updated && action === 'claim' && !session) updated = await attempt();
     requireChange(action, updated);
+    await require('../analytics/events').donationFacts(updated, session);
     if (action === 'claim') await persistDonationDelivery(updated, 'claim', session);
     return { result: updated, notification: notice(action, updated) };
   });

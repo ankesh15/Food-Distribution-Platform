@@ -42,10 +42,11 @@ function notice(delivery, message, extra) {
 }
 
 async function recordEvent(delivery, action, actor, from, reason, session, previousVolunteer) {
-  await Event.create([{
+  const [record] = await Event.create([{
     delivery: delivery._id, actor: actor?._id, volunteer: delivery.volunteer || previousVolunteer,
     action, thread: delivery.thread, from, to: delivery.status, reason, at: new Date()
   }], { session });
+  if (['request', 'accept', 'cancel', 'reassign', 'pickup', 'transit', 'deliver', 'fail'].includes(action)) await require('../analytics/events').record(`delivery-${action}`, record._id, record.at, {}, session);
 }
 
 async function create(req, res) {
@@ -139,6 +140,7 @@ async function donationUpdate(delivery, action, session) {
     update.$set = { delivery: delivery._id };
   }
   const result = await Donation.updateOne(filter, update, { session });
+  if (result.matchedCount) await require('../analytics/events').donationFacts(await Donation.findById(delivery.donation, null, { session }).select('+matchRecommendation'), session);
   if (!result.matchedCount) throw new HttpError(409, 'The donation is unavailable or outside its permitted handover window');
   return update.$set?.status ? await Donation.findById(donation._id, null, { session }) : undefined;
 }

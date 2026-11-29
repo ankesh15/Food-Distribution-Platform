@@ -18,6 +18,8 @@ function Card({ record, recommendation, submit, busy }) {
       <Typography color="text.secondary">{record.pickupCity} → {record.destinationCity}</Typography>
       <Typography variant="body2">{record.quantity.amount} {record.quantity.unit}{record.storage ? ` · ${record.storage}` : ''}</Typography>
       <Typography variant="body2">Pickup {new Date(record.pickupStart).toLocaleString()} – {new Date(record.pickupEnd).toLocaleString()}</Typography>
+      {recommendation && record.route && <Typography variant="body2">{record.route.score}/100 · estimated {Math.ceil(record.route.arrivalSeconds / 60)} min to pickup · {(record.route.roadMeters / 1000).toFixed(1)} km road distance</Typography>}
+      {recommendation && record.feasibility && !record.route && <Typography variant="body2">Confirm travel time before accepting. Road feasibility is unavailable.</Typography>}
       {recommendation && !record.mappedPickup && <Typography variant="caption">Pickup matched by city. Distance is unavailable.</Typography>}
       {recommendation ? <Stack direction="row" spacing={1}>
         <Button onClick={() => submit(record._id, 'accept')} variant="contained" disabled={busy}>Accept</Button>

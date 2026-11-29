@@ -62,6 +62,6 @@ test('the features anchor receives scroll and focus', async () => {
     render(<App />);
     await screen.findByText('Good food. A clear path.');
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
-    expect(screen.getByRole('region', { name: 'Engineered for Modern Efficiency' })).toHaveFocus();
+    expect(screen.getByRole('region', { name: 'Sharing food, step by step' })).toHaveFocus();
   } finally { Element.prototype.scrollIntoView = previous; }
 });

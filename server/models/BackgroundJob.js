@@ -4,7 +4,7 @@ const schema = new Schema({
   _id: { type: String, maxlength: 180 },
   kind: { type: String, required: true, enum: [
     'account-link', 'listing-fanout', 'nearby-email', 'claim-email', 'claim-sms', 'pickup-email',
-    'pickup-sms', 'inbox', 'workflow-inbox', 'donation-maintenance', 'retention'
+    'pickup-sms', 'inbox', 'workflow-inbox', 'donation-maintenance', 'retention', 'analytics-maintenance'
   ] },
   state: { type: String, enum: ['pending', 'running', 'completed', 'skipped', 'failed'], default: 'pending' },
   availableAt: { type: Date, required: true },

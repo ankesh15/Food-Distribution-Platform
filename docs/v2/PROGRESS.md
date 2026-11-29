@@ -1,3 +1,15 @@
+# Current development status · 29 November 2026
+
+**Phases 9, 10 and 11 are implemented and locally verified**, with explicit conditional deferrals and staging gates. The user authorized automatic sequential continuation, overriding the ordinary between-phase pause for these three phases only.
+
+Final verification: **162 backend tests, 50 frontend tests, 72 real-browser responsive/accessibility checks**, lint, type/format/syntax, production and Docker builds, offline container smoke, OpenAPI validation and controlled integrated handovers passed. Runtime audits: zero findings; backend development dependencies retain 18 moderate advisories. No production database, real messages or live provider calls were used.
+
+Read [implementation summary](09_10_11_IMPLEMENTATION_SUMMARY.md), [test report](09_10_11_TEST_REPORT.md), [independent audit](09_10_11_INTEGRATION_AUDIT.md) and [cumulative history](DEVELOPMENT_PROGRESS.md). New schemas are additive; no legacy rewrite. Hosted staging, real provider/device verification, backup restoration and workload checks remain required. Richer ML, multi-donation batching, partial fulfillment, dark mode and push are explicitly deferred conditional work. Phase 12 has not started. Changes are local and uncommitted.
+
+The entries below are preserved historical reports. Earlier incomplete status statements have been superseded by the completion entries.
+
+---
+
 # FoodShare progress · Phase 1
 
 | Item | Outcome |
@@ -68,3 +80,28 @@ All four results are from the current audit, using the public npm registry with 
 5. Verify deployed ingress, observation and recovery in authorized staging before treating the local results as deployment verification.
 
 Phase 1 stops at audit and prioritization. The next phase requires authorization.
+
+## 2026-11-29 · Phases 9–11 implementation checkpoint
+
+The user authorized automatic sequential execution of Phases 9, 10 and 11. The pre-implementation audit and the first matching/routing implementation are present. **Phase 9 remains incomplete. Phase 10 and Phase 11 have not started.**
+
+Current code adds owner-scoped receiving preferences and explainable car collection matches, directed routing with duration and bounded caching, claim-time revision checks, optional structured request quantities and expiry, and a functional recommendation page. See [the integration audit](08_INTEGRATION_AUDIT.md), [implementation checkpoint](09_IMPLEMENTATION_REPORT.md) and [algorithms](09_ALGORITHMS.md).
+
+Resume with demand forms and restrictions, volunteer arrival feasibility and ranking, fair allocation, coarse geospatial search and clustering, and query execution measurements. Then verify and review Phase 9 before the frontend redesign. Production provider setup and personal datasets remain outside this workspace verification.
+
+No application changes were committed or pushed during this checkpoint. No production database or real messaging provider was contacted. Existing uncommitted changes remain available for review.
+
+### Verified checkpoint results
+
+- Full regression completed with 138 backend tests across 12 suites and 42 frontend tests across nine suites passing.
+- After the final preference revision guard and successful-claim regression were added, the targeted matching suite passed all eight tests.
+- Lint, TypeScript, server syntax, formatting, whitespace and OpenAPI schema/reference checks passed.
+- The 10,000-candidate scoring fixture took 172.30 ms in the final targeted run. This measures pure scoring and sorting.
+- The production build passed with the existing main JavaScript chunk-size warning.
+- Real routing, hosted end-to-end testing, advanced geospatial measurements, Docker and dependency audits remain pending for the unfinished phases.
+
+## 2026-11-29 · Completed matching and frontend verification
+
+The historical partial checkpoint above has been superseded. Phase 9 is complete within the existing one-active-delivery model; full demand compatibility, fair allocation, volunteer arrival ranking, coarse viewport/distance search and clustering are implemented. Final Phase 9 full regression: 144 backend and 42 frontend tests passed. Pure scoring benchmark: 10,000 rows in 190.36 ms. Geo explain: one result, one document and two keys examined, existing index.
+
+Phase 10 implementation and verification completed: 144 backend tests, 46 frontend tests, production build, 36 actual page/viewport accessibility checks with no automated violations, session/socket/two-tab/logout browser flows. Reports and synthetic-account screenshots are recorded. Dark mode, multi-donation batching and configured push remain explicit conditional deferrals. Phase 11 begins automatically under the user's authorization. No production database or real messages used.

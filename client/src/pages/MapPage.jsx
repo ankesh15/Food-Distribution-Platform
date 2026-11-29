@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, Circle } from 'react-leaflet';
 import { Box, Typography, Button, Stack, Alert, Switch, FormControlLabel, TextField, MenuItem } from '@mui/material';
 import { Link } from 'react-router-dom';
 import { useAuth, apiError } from '../context/AuthContext';
 import { useTracking } from '../context/TrackingContext';
+import DonationMapMarkers from '../components/DonationMapMarkers';
 import PageFeedback from '../components/PageFeedback';
 import useLatestRequest from '../useLatestRequest';
 
@@ -20,6 +21,8 @@ export default function MapPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [available, setAvailable] = useState(true);
+  const [bounds, setBounds] = useState(null);
+  const [pendingBounds, setPendingBounds] = useState(null);
   const [nearby, setNearby] = useState(null);
   const [radius, setRadius] = useState(user?.preferences?.maxDistance || 50);
   const [locating, setLocating] = useState(false);
@@ -32,8 +35,8 @@ export default function MapPage() {
     if (!available) return;
     const signal = start();
     setLoading(true);
-    const params = { status: 'available', limit: 100 };
-    if (nearby) Object.assign(params, { latitude: nearby[0], longitude: nearby[1], maxDistance: radius });
+    const params = { status: 'available', limit: 100, ...(bounds || {}) };
+    if (nearby) Object.assign(params, { latitude: nearby[0], longitude: nearby[1], maxDistance: radius, sortBy: 'distance', sortOrder: 'asc' });
     try {
       const { data } = await api.get('/donations', { params, signal });
       if (!signal.aborted) { setDonations(data.donations); setError(''); }
@@ -42,7 +45,7 @@ export default function MapPage() {
     } finally {
       if (!signal.aborted) setLoading(false);
     }
-  }, [api, available, nearby, radius, start]);
+  }, [api, available, nearby, radius, start, bounds]);
   useEffect(() => { load(); return cancel; }, [load, cancel]);
 
   const locate = () => {
@@ -66,6 +69,8 @@ export default function MapPage() {
       <Button onClick={() => { load(); refreshPickups?.(); }}>Refresh</Button>
     </Stack>
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }} sx={{ mb: 2 }}>
+      {pendingBounds && <Button onClick={() => setBounds(pendingBounds)}>Search this map area</Button>}
+      {bounds && <Button onClick={() => setBounds(null)}>Clear map area</Button>}
       <Button variant="outlined" onClick={locate} disabled={locating || !available}>{locating ? 'Finding location…' : 'Use my location'}</Button>
       {savedPoint && <Button disabled={!available} onClick={() => { setNearby(savedPoint); setLocationError(''); setTileError(false); }}>Use saved location</Button>}
       {nearby && <>
@@ -86,9 +91,12 @@ export default function MapPage() {
     {tileError && <Alert severity="warning" sx={{ mb: 2 }}>Some map tiles could not load. <Link to="/donations">Browse the food feed</Link>.</Alert>}
     {mapped.length ? <Box sx={{ height: { xs: 430, md: 580 }, overflow: 'hidden', borderRadius: 3, border: '1px solid #cbd5e1' }}>
       <MapContainer key={mapCenter.join(',')} center={mapCenter} zoom={11} style={{ height: '100%', width: '100%' }}>
-        <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" eventHandlers={{ tileerror: () => setTileError(true) }} />
-        {mapped.map(({ donation: d, position }) => <CircleMarker key={d._id} center={position} radius={10} pathOptions={{ color: d.status === 'available' ? '#047857' : '#b45309', fillOpacity: 0.8 }}><Popup><strong>{d.title}</strong><p>{d.location.address.street}, {d.location.address.city}</p><p>{d.quantity.amount} {d.quantity.unit} · {d.status}</p><Link to={`/donations/${d._id}`}>View donation</Link></Popup></CircleMarker>)}
+        <TileLayer referrerPolicy="origin" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" eventHandlers={{ tileerror: () => setTileError(true) }} />
+        {nearby && <Circle center={nearby} radius={radius * 1609.344} pathOptions={{ color: '#047857', fillOpacity: 0.04 }} />}
+        <DonationMapMarkers records={mapped} onViewport={setPendingBounds} />
+
       </MapContainer>
     </Box> : (!available || !loading) && !pickupLoading && !pickupError && (!available || !error) && <PageFeedback empty="No listings with stored coordinates match this view." />}
+    <Stack component="ul" sx={{ mt: 2 }}>{mapped.map(({ donation }) => <li key={donation._id}><Link to={`/donations/${donation._id}`}>{donation.title}</Link> · {donation.location.address.city}</li>)}</Stack>
   </Box>;
 }

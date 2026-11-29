@@ -31,4 +31,25 @@ function coarseRadius(field, longitude, latitude, miles) {
     ] }
   } };
 }
-module.exports = { publicLocation, coarseRadius };
+function coarsePoint(field) {
+  return { $map: { input: { $cond: [{ $isArray: `$${field}` }, `$${field}`, []] }, as: 'value',
+    in: { $divide: [{ $floor: { $add: [{ $multiply: ['$$value', scale] }, 0.5] } }, scale] } } };
+}
+function viewport(field, west, south, east, north) {
+  return { $let: { vars: { point: coarsePoint(field) }, in: { $and: [
+    { $eq: [{ $size: '$$point' }, 2] },
+    { $gte: [{ $arrayElemAt: ['$$point', 0] }, west] }, { $lte: [{ $arrayElemAt: ['$$point', 0] }, east] },
+    { $gte: [{ $arrayElemAt: ['$$point', 1] }, south] }, { $lte: [{ $arrayElemAt: ['$$point', 1] }, north] }
+  ] } } };
+}
+function coarseDistance(field, longitude, latitude) {
+  const point = coarsePoint(field);
+  const lat = { $multiply: [{ $arrayElemAt: [point, 1] }, radians] };
+  const lng = { $multiply: [{ $arrayElemAt: [point, 0] }, radians] };
+  const cosine = { $add: [
+    { $multiply: [Math.sin(latitude * radians), { $sin: lat }] },
+    { $multiply: [Math.cos(latitude * radians), { $cos: lat }, { $cos: { $subtract: [lng, longitude * radians] } }] }
+  ] };
+  return { $multiply: [3958.8, { $acos: { $min: [1, { $max: [-1, cosine] }] } }] };
+}
+module.exports = { publicLocation, coarseRadius, viewport, coarseDistance };
