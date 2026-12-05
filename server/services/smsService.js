@@ -1,14 +1,15 @@
+const { writeLog, errorName } = require('../utils/logger');
 // Lazy-initialized Twilio client to avoid crashes when env vars are missing
 
 let client = null;
 
 const getClient = () => {
-  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN) {
+  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_PHONE_NUMBER) {
     return null;
   }
   if (!client) {
     const twilio = require('twilio');
-    client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+    client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN, { timeout: 10_000, autoRetry: false });
   }
   return client;
 };
@@ -17,10 +18,7 @@ const getClient = () => {
 const sendSMS = async (to, message) => {
   try {
     const twilioClient = getClient();
-    if (!twilioClient) {
-      console.log('Twilio credentials not configured, skipping SMS');
-      return;
-    }
+    if (!twilioClient) return;
 
     const result = await twilioClient.messages.create({
       body: message,
@@ -28,10 +26,9 @@ const sendSMS = async (to, message) => {
       to: to
     });
 
-    console.log('SMS sent successfully:', result.sid);
     return result;
   } catch (error) {
-    console.error('SMS sending error:', error);
+    writeLog('error', 'sms_failed', { error: errorName(error) });
     // Don't throw — SMS failures shouldn't break the app
   }
 };
@@ -40,32 +37,28 @@ const sendSMS = async (to, message) => {
 const sendDonationNotificationSMS = async (recipient, donation) => {
   try {
     const message = `New food donation available: ${donation.title} - ${donation.quantity.amount} ${donation.quantity.unit} of ${donation.foodType}. Pickup window: ${new Date(donation.pickupWindow.startTime).toLocaleString()}. Log in to claim!`;
-    
-    await sendSMS(recipient.profile.phone, message);
+
+    return await sendSMS(recipient.profile.phone, message);
   } catch (error) {
-    console.error('Donation notification SMS error:', error);
+    writeLog('error', 'donation_sms_failed', { error: errorName(error) });
   }
 };
 
 // Send claim notification SMS
-const sendClaimNotificationSMS = async (donor, donation, recipient) => {
+const sendClaimNotificationSMS = async donor => {
   try {
-    const message = `Your donation "${donation.title}" has been claimed by ${recipient.profile.firstName} ${recipient.profile.lastName}. Please prepare for pickup during the scheduled window.`;
-    
-    await sendSMS(donor.profile.phone, message);
+    return await sendSMS(donor.profile.phone, 'A FoodShare donation was claimed. Sign in to coordinate pickup.');
   } catch (error) {
-    console.error('Claim notification SMS error:', error);
+    writeLog('error', 'claim_sms_failed', { error: errorName(error) });
   }
 };
 
 // Send pickup reminder SMS
-const sendPickupReminderSMS = async (recipient, donation) => {
+const sendPickupReminderSMS = async recipient => {
   try {
-    const message = `Reminder: Your food donation pickup is scheduled for today. Donation: ${donation.title}. Pickup window: ${new Date(donation.pickupWindow.startTime).toLocaleString()} - ${new Date(donation.pickupWindow.endTime).toLocaleString()}.`;
-    
-    await sendSMS(recipient.profile.phone, message);
+    return await sendSMS(recipient.profile.phone, 'Your FoodShare pickup is coming up. Sign in for collection details.');
   } catch (error) {
-    console.error('Pickup reminder SMS error:', error);
+    writeLog('error', 'pickup_reminder_sms_failed', { error: errorName(error) });
   }
 };
 
@@ -74,7 +67,7 @@ const sendUrgentReminderSMS = async (user, message) => {
   try {
     await sendSMS(user.profile.phone, message);
   } catch (error) {
-    console.error('Urgent reminder SMS error:', error);
+    writeLog('error', 'urgent_reminder_sms_failed', { error: errorName(error) });
   }
 };
 

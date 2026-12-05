@@ -1,0 +1,91 @@
+{
+  "label": "EXPERIMENTAL SYNTHETIC FIXTURE — NOT AN OPERATIONAL FORECAST",
+  "seed": 731,
+  "result": {
+    "status": "available",
+    "experimental": true,
+    "version": "foodshare-baselines-v1",
+    "method": "seasonal-naive-7",
+    "coverage": {
+      "days": 140,
+      "nonzeroDays": 140,
+      "observations": 560,
+      "from": "2026-01-01",
+      "to": "2026-05-20"
+    },
+    "split": {
+      "training": 98,
+      "validation": 21,
+      "test": 21,
+      "chronological": true
+    },
+    "validation": [
+      {
+        "method": "seasonal-naive-7",
+        "mae": 2.2857142857142856,
+        "rmse": 2.6726124191242437
+      },
+      {
+        "method": "historical-average",
+        "mae": 5.242954324586978,
+        "rmse": 6.037195550290974
+      },
+      {
+        "method": "moving-average-7",
+        "mae": 5.3265306122448965,
+        "rmse": 6.163546869272445
+      }
+    ],
+    "evaluation": {
+      "mae": 1.4761904761904763,
+      "rmse": 1.8126539343499315,
+      "observations": 21
+    },
+    "predictions": [
+      {
+        "date": "2026-05-21",
+        "estimate": 23,
+        "lower": 20,
+        "upper": 26
+      },
+      {
+        "date": "2026-05-22",
+        "estimate": 26,
+        "lower": 23,
+        "upper": 29
+      },
+      {
+        "date": "2026-05-23",
+        "estimate": 26,
+        "lower": 23,
+        "upper": 29
+      },
+      {
+        "date": "2026-05-24",
+        "estimate": 31,
+        "lower": 28,
+        "upper": 34
+      },
+      {
+        "date": "2026-05-25",
+        "estimate": 31,
+        "lower": 28,
+        "upper": 34
+      },
+      {
+        "date": "2026-05-26",
+        "estimate": 35,
+        "lower": 32,
+        "upper": 38
+      },
+      {
+        "date": "2026-05-27",
+        "estimate": 40,
+        "lower": 37,
+        "upper": 43
+      }
+    ],
+    "uncertainty": "Empirical 90th percentile absolute one-step holdout error; not a calibrated seven-day confidence interval.",
+    "limitations": "No holidays, causal inference or traffic signals. Short history cannot establish annual seasonality. Baselines do not change safety or allocation eligibility."
+  }
+}

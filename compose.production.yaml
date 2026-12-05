@@ -1,0 +1,69 @@
+name: foodshare
+services:
+  app:
+    image: ${FOODSHARE_IMAGE:-foodshare:release}
+    build: .
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 2
+    mem_limit: 1g
+    pids_limit: 128
+    stop_grace_period: 30s
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      CLIENT_URL: https://${FOODSHARE_DOMAIN:?Set FOODSHARE_DOMAIN}
+      TRUST_PROXY_HOPS: 1
+      MONGO_MAX_POOL_SIZE: 30
+      SHUTDOWN_TIMEOUT_MS: 20000
+      UPLOAD_DIR: /app/server/uploads
+      BACKGROUND_WORKER_ENABLED: 'true'
+      JWT_SECRET_FILE: /run/secrets/access
+      JWT_REFRESH_SECRET_FILE: /run/secrets/refresh
+      MONGODB_URI_FILE: /run/secrets/database
+      ADMIN_TOTP_KEYS_FILE: /run/secrets/mfa
+      FOODSHARE_VERIFICATION_DOCUMENT_KEY_FILE: /run/secrets/documents
+      EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-false}
+      FOODSHARE_REQUIRE_SAFETY_DECLARATIONS: ${FOODSHARE_REQUIRE_SAFETY_DECLARATIONS:-false}
+      FOODSHARE_REQUIRE_VERIFIED_DONORS: ${FOODSHARE_REQUIRE_VERIFIED_DONORS:-false}
+      FOODSHARE_OSRM_URL: ${FOODSHARE_OSRM_URL:-}
+    secrets: [access, refresh, database, mfa, documents]
+    volumes:
+      - uploads:/app/server/uploads
+    networks: [internal]
+    logging: {driver: json-file, options: {max-size: 10m, max-file: '5'}}
+  proxy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      app: {condition: service_healthy}
+    ports: ['80:80', '443:443']
+    environment:
+      FOODSHARE_DOMAIN: ${FOODSHARE_DOMAIN:?Set FOODSHARE_DOMAIN}
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [internal]
+    security_opt: [no-new-privileges:true]
+    cpus: 0.5
+    mem_limit: 256m
+    logging: {driver: json-file, options: {max-size: 10m, max-file: '5'}}
+secrets:
+  access: {file: '${FOODSHARE_SECRETS_DIR:?Set FOODSHARE_SECRETS_DIR}/access'}
+  refresh: {file: '${FOODSHARE_SECRETS_DIR}/refresh'}
+  database: {file: '${FOODSHARE_SECRETS_DIR}/database'}
+  mfa: {file: '${FOODSHARE_SECRETS_DIR}/mfa'}
+  documents: {file: '${FOODSHARE_SECRETS_DIR}/documents'}
+  smtp: {file: '${FOODSHARE_SECRETS_DIR}/smtp'}
+volumes:
+  uploads:
+  caddy-data:
+  caddy-config:
+networks:
+  internal:

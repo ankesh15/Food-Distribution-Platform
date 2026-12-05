@@ -1,23 +1,26 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { isUsername, rules } = require('../services/identifiers');
+const { identifierIndexes } = require('../config/accountIndexes');
 
 const userSchema = new mongoose.Schema({
   email: {
     type: String,
-    required: true,
-    unique: true,
+    maxlength: rules.maxEmailLength,
     lowercase: true,
     trim: true,
     match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please enter a valid email']
   },
+  username: { type: String, lowercase: true, trim: true, validate: isUsername },
   password: {
     type: String,
     required: true,
-    minlength: 6
+    minlength: 6,
+    select: false
   },
   role: {
     type: String,
-    enum: ['donor', 'recipient', 'admin'],
+    enum: ['donor', 'recipient', 'volunteer', 'admin'],
     default: 'donor'
   },
   profile: {
@@ -28,7 +31,7 @@ const userSchema = new mongoose.Schema({
     },
     lastName: {
       type: String,
-      required: true,
+      default: '',
       trim: true
     },
     phone: {
@@ -67,7 +70,9 @@ const userSchema = new mongoose.Schema({
     maxDistance: {
       type: Number,
       default: 50 // miles
-    }
+    },
+    shareNearby: { type: Boolean, default: false },
+    nearbyDonationAlerts: { type: Boolean, default: false }
   },
   isVerified: {
     type: Boolean,
@@ -82,15 +87,33 @@ const userSchema = new mongoose.Schema({
   },
   tokenVersion: { type: Number, default: 0 },
   refreshToken: {
-    type: String
-  }
+    type: String,
+    select: false
+  },
+  verification: { type: new mongoose.Schema({ hash: String, expiresAt: Date, issuedAt: Date }, { _id: false }), select: false },
+  recovery: { type: new mongoose.Schema({ hash: String, expiresAt: Date, issuedAt: Date }, { _id: false }), select: false },
+  lastLinkRequest: {
+    type: new mongoose.Schema({ verify: Date, reset: Date }, { _id: false }), select: false
+  },
+  adminTotpStep: { type: Number, select: false }
 }, {
   timestamps: true,
   optimisticConcurrency: true
 });
 
+userSchema.pre('validate', function () {
+  if (!this.email && !this.username) this.invalidate('email', 'Provide an email address or username');
+  for (const key of ['email', 'username']) {
+    if (this[key] === null || this[key] === '') this.invalidate(key, 'Omit unused identifiers');
+  }
+  if (this.role === 'admin' && !this.email) this.invalidate('email', 'Administrator email is required');
+});
+for (const { key, ...options } of identifierIndexes) userSchema.index(key, options);
+
 // Index for geospatial queries
 userSchema.index({ "profile.location": "2dsphere" });
+userSchema.index({ 'verification.hash': 1 }, { sparse: true });
+userSchema.index({ 'recovery.hash': 1 }, { sparse: true });
 
 // Text index for search
 userSchema.index({ "profile.firstName": "text", "profile.lastName": "text", "email": "text", "profile.organization": "text" });
@@ -114,13 +137,11 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
 };
 
 // Method to get public profile (without sensitive data)
-userSchema.methods.getPublicProfile = function() {
-  const userObject = this.toObject();
-  delete userObject.password;
-  delete userObject.refreshToken;
-  delete userObject.tokenVersion;
-  return userObject;
+const redactCredentials = (doc, value) => {
+  for (const key of ['password', 'refreshToken', 'tokenVersion', 'verification', 'recovery', 'lastLinkRequest', 'adminTotpStep', '__v']) delete value[key];
+  return value;
 };
+userSchema.methods.getPublicProfile = function() { return redactCredentials(this, this.toObject()); };
 
 // Virtual for full name
 userSchema.virtual('fullName').get(function() {
@@ -128,6 +149,6 @@ userSchema.virtual('fullName').get(function() {
 });
 
 // Ensure virtual fields are serialized
-userSchema.set('toJSON', { virtuals: true });
+userSchema.set('toJSON', { virtuals: true, transform: redactCredentials });
 
 module.exports = mongoose.model('User', userSchema);

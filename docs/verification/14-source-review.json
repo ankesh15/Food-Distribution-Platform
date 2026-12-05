@@ -1,0 +1,7 @@
+{
+  "sourceAndConfigurationFiles": 214,
+  "literalImportFiles": 203,
+  "literalEdges": 698,
+  "literalCycles": [],
+  "scope": "Static literal imports only; lazy/runtime dependencies and browser interactions need separate review. No environment file or upload bytes inspected."
+}

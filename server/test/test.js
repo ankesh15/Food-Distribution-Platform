@@ -1,9 +1,10 @@
 const request = require('supertest');
+const { headers, verifiedLogin } = require('./authFixtures');
+const sharp = require('sharp');
 const mongoose = require('mongoose');
 const runtime = require('./runtime');
 
 const app = require('../index');
-const User = require('../models/User');
 const Donation = require('../models/Donation');
 
 describe('Food Distribution Platform — Comprehensive Integration & Regression Tests', () => {
@@ -48,7 +49,7 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
   describe('2. Authentication & Error Formatting (BUG-03, BUG-18, BUG-19)', () => {
     it('POST /api/auth/register fails with 400 and structured errors on invalid input', async () => {
       const res = await request(app)
-        .post('/api/auth/register')
+        .post('/api/auth/register').set(headers)
         .send({
           email: 'not-an-email',
           password: '123',
@@ -56,7 +57,7 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
         })
         .expect(400);
 
-      expect(res.body).toHaveProperty('message', 'Validation failed');
+      expect(res.body).toHaveProperty('message', 'Provide a valid email address');
       expect(Array.isArray(res.body.errors)).toBe(true);
       expect(res.body.errors.length).toBeGreaterThan(0);
       expect(res.body.errors[0]).toHaveProperty('msg');
@@ -64,7 +65,7 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
 
     it('POST /api/auth/register creates donor user in a single save', async () => {
       const res = await request(app)
-        .post('/api/auth/register')
+        .post('/api/auth/register').set(headers)
         .send({
           email: donorEmail,
           password: 'Password123!',
@@ -76,15 +77,15 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
         })
         .expect(201);
 
-      expect(res.body).toHaveProperty('accessToken');
-      expect(res.body.user).toHaveProperty('email', donorEmail);
-      expect(res.body.user).toHaveProperty('role', 'donor');
-      donorToken = res.body.accessToken;
+      expect(res.body.accessToken).toEqual(expect.any(String));
+      const actor = await verifiedLogin(app, donorEmail, 'Password123!');
+      expect(actor.user.role).toBe('donor');
+      donorToken = actor.accessToken;
     });
 
-    it('POST /api/auth/register handles duplicate email with 409 Conflict (BUG-19)', async () => {
+    it('POST /api/auth/register rejects duplicate email', async () => {
       const res = await request(app)
-        .post('/api/auth/register')
+        .post('/api/auth/register').set(headers)
         .send({
           email: donorEmail,
           password: 'Password123!',
@@ -94,12 +95,12 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
         })
         .expect(409);
 
-      expect(res.body.message).toMatch(/already exists/i);
+      expect(res.body.message).toBe('That sign-in identifier is unavailable');
     });
 
     it('POST /api/auth/register registers two recipient users for concurrency tests', async () => {
-      const res1 = await request(app)
-        .post('/api/auth/register')
+      await request(app)
+        .post('/api/auth/register').set(headers)
         .send({
           email: recipientEmail1,
           password: 'Password123!',
@@ -111,10 +112,10 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
         })
         .expect(201);
 
-      recipientToken1 = res1.body.accessToken;
+      recipientToken1 = (await verifiedLogin(app, recipientEmail1, 'Password123!')).accessToken;
 
-      const res2 = await request(app)
-        .post('/api/auth/register')
+      await request(app)
+        .post('/api/auth/register').set(headers)
         .send({
           email: recipientEmail2,
           password: 'Password123!',
@@ -126,12 +127,12 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
         })
         .expect(201);
 
-      recipientToken2 = res2.body.accessToken;
+      recipientToken2 = (await verifiedLogin(app, recipientEmail2, 'Password123!')).accessToken;
     });
 
     it('POST /api/auth/login logs in verified user and returns tokens', async () => {
       const res = await request(app)
-        .post('/api/auth/login')
+        .post('/api/auth/login').set(headers)
         .send({
           email: donorEmail,
           password: 'Password123!'
@@ -139,7 +140,8 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
         .expect(200);
 
       expect(res.body).toHaveProperty('accessToken');
-      expect(res.body).toHaveProperty('refreshToken');
+      expect(res.body.refreshToken).toBeUndefined();
+      expect(res.headers['set-cookie'][0]).toContain('HttpOnly');
       expect(res.body.user.email).toBe(donorEmail);
     });
   });
@@ -275,10 +277,12 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
   });
 
   describe('7. Geospatial Index Query Verification (BUG-04)', () => {
-    it('GET /api/users/nearby-recipients executes without 2dsphere index errors', async () => {
+    it('POST /api/users/nearby-recipients executes without 2dsphere index errors', async () => {
       const res = await request(app)
-        .get('/api/users/nearby-recipients?latitude=40.7128&longitude=-74.0060&maxDistance=25')
+        .post('/api/users/nearby-recipients')
         .set('Authorization', `Bearer ${donorToken}`)
+        .send({ latitude: 40.7128, longitude: -74.006, maxDistance: 25 })
+        .expect('Cache-Control', 'no-store')
         .expect(200);
 
       expect(res.body).toHaveProperty('recipients');
@@ -304,12 +308,12 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
         .attach('image', Buffer.from('console.log("malicious")'), 'script.sh')
         .expect(400);
 
-      expect(res.body.message).toMatch(/invalid file type/i);
+      expect(res.body.message).toMatch(/image/i);
     });
 
     it('POST /api/donations/upload accepts valid image files', async () => {
       // 1x1 transparent PNG buffer
-      const pngBuffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+      const pngBuffer = await sharp({ create: { width: 2, height: 2, channels: 3, background: 'red' } }).png().toBuffer();
 
       const res = await request(app)
         .post('/api/donations/upload')

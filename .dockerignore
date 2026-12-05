@@ -11,3 +11,9 @@ coverage
 image.png
 
 server/test/
+
+.secrets
+ops/local
+docs
+*.tar
+*.enc

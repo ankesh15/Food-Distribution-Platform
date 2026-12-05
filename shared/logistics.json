@@ -1,0 +1,28 @@
+{
+  "transport": ["walking", "bicycle", "motorcycle", "car", "van"],
+  "statuses": [
+    "available",
+    "assigned",
+    "picked-up",
+    "in-transit",
+    "delivered",
+    "failed",
+    "cancelled"
+  ],
+  "active": ["assigned", "picked-up", "in-transit"],
+  "transitions": {
+    "accept": { "from": ["available"], "to": "assigned" },
+    "pickup": { "from": ["assigned"], "to": "picked-up" },
+    "transit": { "from": ["picked-up"], "to": "in-transit" },
+    "deliver": { "from": ["picked-up", "in-transit"], "to": "delivered" },
+    "fail": { "from": ["assigned", "picked-up", "in-transit"], "to": "failed" },
+    "cancel": {
+      "from": ["available", "assigned", "failed"],
+      "to": "cancelled"
+    },
+    "reassign": {
+      "from": ["assigned", "failed", "cancelled"],
+      "to": "available"
+    }
+  }
+}

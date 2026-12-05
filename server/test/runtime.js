@@ -6,6 +6,7 @@ async function open() {
   instance = await MongoMemoryServer.create({ binary: { version: '8.2.6', downloadDir: '/tmp/food-mongo-binaries' }, instance: { dbName: 'foodshare_test' } });
   await mongoose.connect(instance.getUri());
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
+  return instance.getUri();
 }
 async function close() {
   await mongoose.disconnect();

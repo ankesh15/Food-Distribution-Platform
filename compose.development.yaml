@@ -1,0 +1,51 @@
+name: foodshare-dev
+services:
+  mongodb:
+    image: mongo:8.2@sha256:e0ce8c35124d4a9f9785532d1f268f39e9728ffa1cb38f46fa482436424c4bd3
+    command: [mongod, --replSet, rs0, --bind_ip_all]
+    volumes: [mongo:/data/db]
+    healthcheck:
+      test: [CMD, mongosh, --quiet, --eval, 'quit(db.adminCommand({ping:1}).ok ? 0 : 1)']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [dev]
+    mem_limit: 512m
+  initialize:
+    image: mongo:8.2@sha256:e0ce8c35124d4a9f9785532d1f268f39e9728ffa1cb38f46fa482436424c4bd3
+    depends_on:
+      mongodb: {condition: service_healthy}
+    command: [mongosh, 'mongodb://mongodb:27017', --quiet, --eval, 'try { rs.status() } catch { rs.initiate({_id:"rs0",members:[{_id:0,host:"mongodb:27017"}]}) }; for(let i=0;i<60;i++){if(db.hello().isWritablePrimary) quit(0); sleep(1000)}; quit(1)']
+    networks: [dev]
+  mail:
+    image: axllent/mailpit@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    ports: ['127.0.0.1:8025:8025']
+    networks: [dev]
+  app:
+    image: foodshare:development
+    build: {context: ., target: development}
+    init: true
+    command: [./node_modules/.bin/concurrently, 'npm run server', 'npm start --prefix client -- --host 0.0.0.0']
+    ports: ['127.0.0.1:3000:3000']
+    environment:
+      NODE_ENV: development
+      MONGODB_URI: mongodb://mongodb:27017/foodshare_development?replicaSet=rs0
+      CLIENT_URL: http://localhost:3000
+      EMAIL_HOST: mail
+      EMAIL_PORT: 1025
+      EMAIL_USER: development@example.invalid
+      EMAIL_PASS: local-capture-only
+    depends_on:
+      initialize: {condition: service_completed_successfully}
+    volumes:
+      - ./server:/app/server
+      - ./client/src:/app/client/src
+      - ./shared:/app/shared
+      - uploads:/app/server/uploads
+    networks: [dev]
+    mem_limit: 1g
+volumes:
+  mongo:
+  uploads:
+networks:
+  dev:

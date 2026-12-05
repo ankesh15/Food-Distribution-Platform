@@ -1,0 +1,8 @@
+{
+  "available": true,
+  "claimed": true,
+  "picked-up": true,
+  "completed": true,
+  "expired": true,
+  "cancelled": true
+}

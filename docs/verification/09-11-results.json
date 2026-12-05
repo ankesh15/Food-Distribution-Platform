@@ -1,0 +1,105 @@
+{
+  "date": "2026-11-29",
+  "baseCommit": "ffe6eb1a7546e4b3b662373c63b8763f8a740589",
+  "backend": {
+    "suites": 14,
+    "passed": 162
+  },
+  "frontend": {
+    "suites": 11,
+    "passed": 50
+  },
+  "browser": {
+    "responsiveAccessibilityChecks": 72,
+    "axeViolations": 0,
+    "roles": [
+      "donor",
+      "recipient",
+      "volunteer",
+      "admin"
+    ],
+    "offlineAndSessionChecks": "passed",
+    "keyboardSkipNavigation": "passed",
+    "visibleControlsClipped": 0,
+    "tileReferrerPolicy": "origin only; global no-referrer retained"
+  },
+  "checks": {
+    "foodshare-final-tests.log": {
+      "sha256": "2296e0f68873ecdc575a4687e724262ee2e3aad2412d4be2579eca393385216b"
+    },
+    "foodshare-final-browser.log": {
+      "sha256": "b9e41f74149b1901df2c10e236857d330656bc32fa56edacd9586c7c9f28bfe8"
+    },
+    "foodshare-final-build.log": {
+      "sha256": "de974b03e9b10c435666b7550938c692e242bd74562599555190a586535e4a83"
+    },
+    "foodshare-final-docker.log": {
+      "sha256": "841232ddf4e85e321f528f109e1a3d9cd052a6de3cd6d1608e0c9c9aae9d12fe"
+    },
+    "foodshare-final-container-smoke.log": {
+      "sha256": "a5c44a2c5f883de107a78816299e8d078db1eb4df018c08343430582edb826d5"
+    },
+    "foodshare-final-lint.log": {
+      "sha256": "81782aea2a3c2a7ba99ee7a4402fd5712eb0967b68df01c30366f7dc5b358146"
+    },
+    "foodshare-final-types.log": {
+      "sha256": "dbc00f08c6cddec80ac674794b9cd22063c52831c31e53d8dc11a32ca4e54ec3"
+    },
+    "foodshare-final-format.log": {
+      "sha256": "6630092acfa088cfed30d2a75b392b38b04cc387a314fb63c04fc3a449bbb139"
+    },
+    "foodshare-final-syntax.log": {
+      "sha256": "a91d837a47337cf2953fd15aa86b9e21f1e79b1b0565f812aab453555d54f3fa"
+    },
+    "foodshare-final-client.log": {
+      "sha256": "0216d4643170d5e3df4d5916f471ad828375ed31a53712a58a46d8a8bdda4434"
+    }
+  },
+  "audits": {
+    "root": {
+      "info": 0,
+      "low": 0,
+      "moderate": 18,
+      "high": 0,
+      "critical": 0,
+      "total": 18
+    },
+    "runtime": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "client": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "client-runtime": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    }
+  },
+  "notTested": [
+    "hosted staging",
+    "live providers",
+    "physical device GPS",
+    "real data model quality",
+    "sustained load",
+    "backup restoration"
+  ],
+  "build": {
+    "mainMinifiedKB": 652.81,
+    "mainGzipKB": 207.02,
+    "remainingWarning": "main chunk >500kB"
+  }
+}

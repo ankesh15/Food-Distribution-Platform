@@ -1,0 +1,12 @@
+# Optional production SMTP override for verified email recovery and notifications.
+services:
+  app:
+    environment:
+      EMAIL_HOST: ${EMAIL_HOST:?Set EMAIL_HOST}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USER: ${EMAIL_USER:?Set EMAIL_USER}
+      EMAIL_PASS_FILE: /run/secrets/smtp
+    secrets: [smtp]
+secrets:
+  smtp:
+    file: ${FOODSHARE_SECRETS_DIR:?Set FOODSHARE_SECRETS_DIR}/smtp

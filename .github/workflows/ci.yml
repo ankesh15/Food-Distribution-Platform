@@ -2,12 +2,19 @@ name: Verify platform
 on: [push, pull_request]
 permissions:
   contents: read
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, verified official tag
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
@@ -18,11 +25,48 @@ jobs:
       - run: npm ci --prefix client
       - run: npm run check:server
       - run: npm run lint
-      - run: npm test
+      - run: npm run typecheck
+      - run: npm run format:check
+      - run: npm run test:coverage
       - run: npm run test:client
-        env:
-          CI: 'true'
+        env: {CI: 'true'}
       - run: npm run build
+        env: {CI: 'true'}
+      - run: npm run test:browser
         env:
           CI: 'true'
+          FOODSHARE_SCREENSHOT_DIR: /tmp/foodshare-ci-screenshots
+      - run: node scripts/evaluate-forecasts.js
+      - run: npm audit --audit-level=high
       - run: npm audit --omit=dev
+      - run: npm audit --prefix client
+      - name: Scan tracked history for secrets
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner --gitleaks-ignore-path /repo/.gitleaksignore
+      - run: docker build -t foodshare:release .
+      - run: docker build --target backup -t foodshare:backup .
+      - run: npm run test:production
+        env: {CI: 'true'}
+      - run: docker build --target development -t foodshare:development .
+      - run: node scripts/verify-development.js
+      - name: Scan production image (unfixed findings remain blocking)
+        run: |
+          docker save foodshare:release -o /tmp/foodshare-image.tar
+          docker run --rm -v /tmp/foodshare-image.tar:/image.tar:ro \
+            aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+            image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+  static-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: github/codeql-action/init@bf58c2ac1f8060aa73f1225f461c80391348076a # v4, verified official tag
+        with: {languages: javascript-typescript, queries: security-extended}
+      - uses: github/codeql-action/analyze@bf58c2ac1f8060aa73f1225f461c80391348076a

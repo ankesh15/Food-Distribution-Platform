@@ -1,0 +1,35 @@
+{
+  "categories": [
+    "fresh",
+    "canned",
+    "frozen",
+    "baked",
+    "dairy",
+    "produce",
+    "meat",
+    "pantry",
+    "other",
+    "prepared"
+  ],
+  "allergens": [
+    "nuts",
+    "dairy",
+    "gluten",
+    "soy",
+    "eggs",
+    "shellfish",
+    "wheat",
+    "fish",
+    "none"
+  ],
+  "dietary": ["vegetarian", "non-vegetarian"],
+  "storage": ["ambient", "refrigerated", "frozen", "hot"],
+  "packaging": ["sealed", "covered", "compromised"],
+  "units": ["pounds", "kilograms", "servings", "items", "boxes", "containers"],
+  "organizationTypes": {
+    "donor": ["individual-donor", "donor-organization", "business"],
+    "recipient": ["ngo", "shelter", "community-organization"],
+    "volunteer": ["individual-volunteer"]
+  },
+  "documentSlots": ["registration", "authorization", "identity"]
+}

@@ -1,0 +1,11 @@
+# Scaling boundaries
+
+Start with one supervised API/Socket.IO/worker process, protected MongoDB replica set and persistent image disk. Local 10/50/100-client burst results are in Phase 12; they do not establish production user capacity. Mongoose pool is now explicitly bounded (default30, range5–100) with 5-second selection/wait and 15-second socket timeouts. Request-body/header timeouts and a four-slot expensive-account budget bound common work. Handler work still needs its own database/provider deadlines; HTTP body timeout is not universal cancellation.
+
+Before adding API replicas: shared rate-limit store with correct trusted client IP; Socket.IO adapter and revocation fanout across processes; shared object storage with authorized upload/document policies and idempotent cleanup; routing cache/provider quota coordination; process-independent operational metrics. Mongo queue already provides atomic leases, receipt deduplication and transactions on supported replica deployments, but external provider sends still have crash ambiguity. Moving to BullMQ/Redis is justified only after measured queue pressure and an approved operational plan, not by adding Redis unused.
+
+Read scaling: preserve bounded pagination/projections and measured indexes, inspect executionStats at realistic density/skew, keep allocation eligibility fresh rather than caching authorization or available food. Analytics aggregates are source-scoped and bounded; a reporting read replica/materialized view requires an explicit freshness contract. Sharding, read/write splitting and a separate inference service are deferred until evidence warrants them.
+
+CPU: bcrypt remains strong; overload receives explicit 503/Retry-After and ordinary IP/account controls remain enabled. Consider native asynchronous password work or a worker-thread pool only with profiling, migration compatibility and failure tests. Do not lower hash cost for throughput claims. Use staging soak tests to choose memory/CPU/container budgets and alerts.
+
+Storage growth: monitor donations/events/jobs/notifications, existing TTLs and image disk. Expired private evidence has its own retention policy; backups must also expire by approved policy. Latest tracking fixes are not a fabricated route history. Multi-donation vehicle batching and richer ML remain deferred capabilities, not hidden infrastructure services.
