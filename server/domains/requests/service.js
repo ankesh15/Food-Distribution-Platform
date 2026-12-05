@@ -7,7 +7,7 @@ const names = 'profile.firstName profile.lastName profile.organization';
 const pageSize = 20;
 
 async function list({ page = 1, request }, actor) {
-  const scope = request ? { _id: request } : {};
+  const scope = request ? { _id: { $eq: request } } : {};
   const [documents, total] = await Promise.all([
     FoodRequest.find(scope).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * pageSize).limit(pageSize).maxTimeMS(3500),
     FoodRequest.countDocuments(scope).maxTimeMS(3500)

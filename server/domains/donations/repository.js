@@ -2,7 +2,7 @@ const Donation = require('../../models/Donation');
 const { applyStatus } = require('../../utils/donationStatus');
 const { coarseRadius, viewport, coarseDistance } = require('../../utils/locationPrivacy');
 const { condition } = require('./lifecycle');
-const { pagination, pageInfo, escapeRegex } = require('../../utils/query');
+const { pagination, pageInfo, escapeRegex, donationSort } = require('../../utils/query');
 
 const donorFields = 'profile.firstName profile.lastName profile.organization';
 const listingFields = 'title description foodType quantity preparationDate expiryDate pickupWindow allergens isUrgent tags images donor safety status createdAt location';
@@ -13,12 +13,12 @@ async function list(options) {
   const { page, limit, skip } = pagination(options, 10);
   const query = { safetyHold: { $exists: false } };
   applyStatus(query, status);
-  if (foodType) query.foodType = foodType;
+  if (foodType) query.foodType = { $eq: foodType };
   if (isUrgent !== undefined) query.isUrgent = isUrgent === 'true';
   if (search?.trim()) {
-    const regex = escapeRegex(search.trim());
+    const regex = new RegExp(escapeRegex(search.trim()), 'i');
     (query.$and ??= []).push({ $or: ['title', 'description', 'location.address.city'].map(key => ({
-      [key]: { $regex: regex, $options: 'i' }
+      [key]: { $regex: regex }
     })) });
   }
   if (latitude !== undefined) {
@@ -43,7 +43,7 @@ async function list(options) {
     return { donations: hydrated, ...pageInfo(result.total[0]?.count || 0, page, limit) };
   }
   const [donations, total] = await Promise.all([
-    Donation.find(query).select(listingFields).sort({ [sortBy]: sortOrder === 'desc' ? -1 : 1, _id: -1 })
+    Donation.find(query).select(listingFields).sort(donationSort(sortBy, sortOrder))
       .limit(limit).skip(skip).populate('donor', donorFields).maxTimeMS(3500),
     Donation.countDocuments(query).maxTimeMS(3500)
   ]);

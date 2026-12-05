@@ -57,7 +57,9 @@ const register = async (req, res) => {
 
 const loadLoginAccount = async (req, res, next) => {
   const { identifier } = req.body;
-  req.loginAccount = await User.findOne({ [identityType(identifier)]: identifier }).select('+password +adminTotpStep');
+  const value = { $eq: identifier };
+  const identity = identityType(identifier) === 'email' ? { email: value } : { username: value };
+  req.loginAccount = await User.findOne(identity).select('+password +adminTotpStep');
   next();
 };
 

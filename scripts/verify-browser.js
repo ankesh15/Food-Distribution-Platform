@@ -270,8 +270,10 @@ async function main() {
     await signupTab.wait('document.querySelector("main")?.innerText.includes("local-browser-volunteer")');
     console.log('PASS username-only signup, automatic login, volunteer onboarding and session persistence');
     await signupTab.send('Network.clearBrowserCookies');
-    writeFileSync('/tmp/foodshare-browser-a11y.json', JSON.stringify(results,null,2));
-    assert.equal(results.reduce((sum,result)=>sum+result.violations.length,0), 0, 'Accessibility violations; see /tmp/foodshare-browser-a11y.json');
+    const report = join(mkdtempSync(join(tmpdir(), 'foodshare-browser-report-')), 'accessibility.json');
+    writeFileSync(report, JSON.stringify(results,null,2), { flag: 'wx', mode: 0o600 });
+    console.log('Browser accessibility report:', report);
+    assert.equal(results.reduce((sum,result)=>sum+result.violations.length,0), 0, `Accessibility violations; see ${report}`);
     assert.equal(results.reduce((sum,result)=>sum+result.clippedControls.length,0),0,'Controls clipped beyond viewport');
     console.log('PASS ' + results.length + ' responsive/accessibility screens');
     await publicTab.open('/login');

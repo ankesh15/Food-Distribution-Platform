@@ -38,7 +38,9 @@ export default function MapPage() {
     const params = { status: 'available', limit: 100, ...(bounds || {}) };
     if (nearby) Object.assign(params, { latitude: nearby[0], longitude: nearby[1], maxDistance: radius, sortBy: 'distance', sortOrder: 'asc' });
     try {
-      const { data } = await api.get('/donations', { params, signal });
+      const { data } = bounds || nearby
+        ? await api.post('/donations/search', params, { signal })
+        : await api.get('/donations', { params, signal });
       if (!signal.aborted) { setDonations(data.donations); setError(''); }
     } catch (err) {
       if (!signal.aborted) { setDonations([]); setError(apiError(err)); }

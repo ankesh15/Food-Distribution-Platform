@@ -80,11 +80,15 @@ test('invalid password confirmation never changes profile data', async () => {
 
 test('nearby map uses saved coordinates and radius and preserves the feed fallback on error', async () => {
   mockAuth.user = { _id: 'recipient', role: 'recipient', preferences: { maxDistance: 25 }, profile: { location: { coordinates: [73.85, 18.52] } } };
-  mockAuth.api.get.mockResolvedValueOnce({ data: { donations: [] } }).mockRejectedValueOnce(new Error('Map query unavailable'));
+  mockAuth.api.get.mockResolvedValueOnce({ data: { donations: [] } });
+  mockAuth.api.post.mockRejectedValueOnce(new Error('Map query unavailable'));
   renderRoute(<MapPage />);
   fireEvent.click(screen.getByRole('button', { name: 'Use saved location' }));
   expect(await screen.findByText('Map query unavailable')).toBeInTheDocument();
-  expect(mockAuth.api.get).toHaveBeenLastCalledWith('/donations', expect.objectContaining({ params: expect.objectContaining({ latitude: 18.52, longitude: 73.85, maxDistance: 25 }) }));
+  expect(mockAuth.api.post).toHaveBeenCalledWith('/donations/search',
+    expect.objectContaining({ latitude: 18.52, longitude: 73.85, maxDistance: 25 }),
+    expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  expect(mockAuth.api.get).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('link', { name: 'Browse locations in the food feed' })).toHaveAttribute('href', '/donations');
 });
 

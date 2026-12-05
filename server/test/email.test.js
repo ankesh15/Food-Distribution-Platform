@@ -16,7 +16,7 @@ test('nearby emails use BCC, escape the public area and omit private listing tex
   const mail = mockSendMail.mock.calls[0][0];
   expect(mail.bcc).toEqual(['person@example.com']);
   expect(mail.html).toContain('&lt;b&gt;City&lt;/b&gt;');
-  expect(mail.html).not.toMatch(/src=x|&lt;img|<script>|street|person@example.com/);
+  expect(mail.html).not.toMatch(/src=x|&lt;img|<script\b|street|person@example.com/i);
   await sendDonationNotification([{ email: 'person@example.com' }], fixture, 'stable-job-id');
   expect(mockSendMail.mock.calls[1][0].messageId).toBe(mail.messageId);
 });

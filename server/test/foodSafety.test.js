@@ -117,6 +117,9 @@ test('legacy individual pickup still works while strict mode and worker-free exp
 });
 
 test('organization review and downloads enforce scope, actual image content, live evidence and no self-verification', async () => {
+  const invalidContact = organization('business', { contact: { email: 'contact@example' } });
+  const invalid = await profile(organizationDonor, invalidContact).expect(400);
+  expect(invalid.body.message).toBe('Provide valid contact email');
   const { body: { organization: saved } } = await profile(organizationDonor,
     organization('business', { owner: recipient.user._id, status: 'verified', documents: [{ slot: 'registration' }] })).expect(200);
   expect(saved).toMatchObject({ owner: organizationDonor.user._id, status: 'pending', documents: [] });

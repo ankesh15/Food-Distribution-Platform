@@ -9,10 +9,11 @@ const net = require("node:net");
 const assert = require("node:assert/strict");
 const { io } = require("socket.io-client");
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const docker = (args) => {
+const docker = (args, input) => {
   try {
     return execFileSync("docker", args, {
       encoding: "utf8",
+      input,
       stdio: ["pipe", "pipe", "pipe"],
       maxBuffer: 8 * 1024 * 1024,
     });
@@ -34,7 +35,7 @@ async function main() {
   const project = "foodshare-smoke-" + randomBytes(4).toString("hex");
   const composeFile = path.join(dir, "compose.json"),
     envFile = path.join(dir, "config.env");
-  const compose = (args) =>
+  const compose = (args, input) =>
     docker([
       "compose",
       "--env-file",
@@ -44,7 +45,7 @@ async function main() {
       "-f",
       composeFile,
       ...args,
-    ]);
+    ], input);
   let configured = false;
   const started = Date.now();
   try {
@@ -128,6 +129,7 @@ async function main() {
     configured = true;
     compose(["up", "-d", "--wait", "--wait-timeout", "120"]);
     const origin = `https://localhost:${port}`;
+    const ca = compose(["exec", "-T", "proxy", "cat", "/data/caddy/pki/authorities/local/root.crt"]);
     const redirectAddress = compose(["port", "proxy", "80"]).trim();
     const redirect = await new Promise((resolve, reject) => {
       const req = require("node:http").get(
@@ -152,7 +154,7 @@ async function main() {
           origin + route,
           {
             method,
-            rejectUnauthorized: false,
+            ca,
             headers: {
               ...headers,
               Origin: origin,
@@ -205,8 +207,35 @@ async function main() {
     assert.ok((await call("/deliveries")).text.includes('<div id="root">'));
     // Actual production process startup; fixture seeding never invokes a real provider.
     const fixturePassword = randomBytes(24).toString("base64url");
-    const seed = `const fs=require('fs');const m=require('mongoose');(async()=>{await m.connect(fs.readFileSync('/run/secrets/database','utf8'));const User=require('./server/models/User');for(const role of ['donor','recipient','admin'])await User.create({email:'smoke-'+role+'@example.invalid',password:${JSON.stringify(fixturePassword)},role,isVerified:true,profile:{firstName:'Smoke',lastName:'Fixture'}});const donor=await User.findOne({role:'donor'});const url=await require('./server/middleware/upload').saveImage({mimetype:'image/png',buffer:await require('sharp')({create:{width:4,height:4,channels:3,background:'green'}}).png().toBuffer()},donor.id);await require('./server/models/Donation').create({donor:donor._id,title:'Smoke produce',description:'Controlled fixture',foodType:'produce',preparationDate:new Date(Date.now()-3600000),expiryDate:new Date(Date.now()+86400000),pickupWindow:{startTime:new Date(Date.now()-60000),endTime:new Date(Date.now()+3600000)},quantity:{amount:1,unit:'items'},images:[{url}],location:{address:{street:'1 Fixture',city:'Pune',state:'MH',zipCode:'411001',country:'India'},coordinates:{type:'Point',coordinates:[73.85,18.52]}}});await m.disconnect();})().catch(()=>process.exit(1));`;
-    compose(["exec", "-T", "app", "node", "-e", seed]);
+    const seed = `
+      const fs = require('node:fs');
+      const mongoose = require('mongoose');
+      const User = require('./server/models/User');
+      const Donation = require('./server/models/Donation');
+      const { saveImage } = require('./server/middleware/upload');
+      const sharp = require('sharp');
+      async function main() {
+        const password = fs.readFileSync(0, 'utf8');
+        await mongoose.connect(fs.readFileSync('/run/secrets/database', 'utf8'));
+        let donor;
+        for (const role of ['donor', 'recipient', 'admin']) {
+          const user = await User.create({ email: 'smoke-' + role + '@example.invalid', password,
+            role, isVerified: true, profile: { firstName: 'Smoke', lastName: 'Fixture' } });
+          if (role === 'donor') donor = user;
+        }
+        const buffer = await sharp({ create: { width: 4, height: 4, channels: 3, background: 'green' } }).png().toBuffer();
+        const url = await saveImage({ mimetype: 'image/png', buffer }, donor.id);
+        const now = Date.now();
+        await Donation.create({ donor: donor._id, title: 'Smoke produce', description: 'Controlled fixture', foodType: 'produce',
+          preparationDate: new Date(now - 3600000), expiryDate: new Date(now + 86400000),
+          pickupWindow: { startTime: new Date(now - 60000), endTime: new Date(now + 3600000) },
+          quantity: { amount: 1, unit: 'items' }, images: [{ url }],
+          location: { address: { street: '1 Fixture', city: 'Pune', state: 'MH', zipCode: '411001', country: 'India' },
+            coordinates: { type: 'Point', coordinates: [73.85, 18.52] } } });
+        await mongoose.disconnect();
+      }
+      main().catch(() => process.exit(1));`;
+    compose(["exec", "-T", "app", "node", "-e", seed], fixturePassword);
     const login = (role) =>
       call("/api/auth/login", {
         method: "POST",
@@ -241,7 +270,7 @@ async function main() {
     await new Promise((resolve, reject) => {
       const socket = io(origin, {
         transports: ["websocket"],
-        rejectUnauthorized: false,
+        ca,
         auth: { token },
         extraHeaders: { Origin: origin },
         reconnection: false,
@@ -491,10 +520,15 @@ async function main() {
         restoreElapsedMs: Date.now() - recoveryStart,
         totalElapsedMs: Date.now() - started,
       };
-      fs.writeFileSync(
-        process.env.FOODSHARE_PRODUCTION_SMOKE_OUTPUT || path.join(os.tmpdir(), "foodshare-production-smoke.json"),
-        JSON.stringify(report, null, 2) + "\n",
+      const reportPath = process.env.FOODSHARE_PRODUCTION_SMOKE_OUTPUT || path.join(
+        fs.mkdtempSync(path.join(os.tmpdir(), "foodshare-production-report-")), "smoke.json",
       );
+      fs.writeFileSync(
+        reportPath,
+        JSON.stringify(report, null, 2) + "\n",
+        { flag: "wx", mode: 0o600 },
+      );
+      console.log("Production smoke report:", reportPath);
       console.log(
         "PASS production proxy/auth/socket/storage/worker and encrypted restore checks.",
       );
@@ -511,9 +545,7 @@ main().catch((error) => {
     "Production fixture verification failed; no production resources were used.",
   );
   console.error(
-    error instanceof assert.AssertionError
-      ? error.message
-      : "Fixture infrastructure operation failed",
+    error instanceof assert.AssertionError ? "Fixture assertion failed" : "Fixture infrastructure operation failed",
   );
   console.error(
     JSON.stringify({
@@ -533,8 +565,5 @@ main().catch((error) => {
         ?.trim(),
     }),
   );
-  if (error.stderr) console.error(error.stderr.toString().slice(-2500));
-  if (error.operation === "exec -T mongodb" && error.stdout)
-    console.error(error.stdout.toString().slice(0, 500));
   process.exitCode = 1;
 });

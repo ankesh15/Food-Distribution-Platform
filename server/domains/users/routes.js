@@ -1,7 +1,7 @@
 const router = require('express').Router();
 const { body } = require('express-validator');
 const { authenticateToken, requireDonor } = require('../../middleware/auth');
-const { listValidation, validate } = require('../../middleware/validation');
+const { listValidation, privateListValidation, validate } = require('../../middleware/validation');
 const controller = require('./controller');
 const { authWork } = require('../../middleware/authWork');
 
@@ -47,6 +47,8 @@ router.put('/location', [
     .isFloat({ min: -180, max: 180 })
     .withMessage('Invalid longitude')
 ], controller.updateLocation);
-router.get('/nearby-recipients', authenticateToken, requireDonor, listValidation, controller.nearbyRecipients);
+router.get('/nearby-recipients', authenticateToken, requireDonor, (req, res) =>
+  res.set('Allow', 'POST').status(405).json({ message: 'Submit nearby recipient searches as a POST request' }));
+router.post('/nearby-recipients', authenticateToken, requireDonor, privateListValidation, controller.nearbyRecipients);
 
 module.exports = router;

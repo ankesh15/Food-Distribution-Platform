@@ -30,7 +30,7 @@ async function recommendations(actor, { requestId, donationId } = {}, internal =
   if (!routing.endpoint()) return { recommendations: [], unavailable: 'routing-not-configured', truncated: false };
   let demand;
   if (requestId) {
-    demand = await FoodRequest.findOne({ _id: requestId, recipient: actor._id, status: 'open',
+    demand = await FoodRequest.findOne({ _id: { $eq: requestId }, recipient: actor._id, status: 'open',
       $or: [{ expiresAt: { $exists: false } }, { expiresAt: { $gt: new Date() } }] }).lean();
     if (!demand) throw new HttpError(404, 'Active food request not found');
   }
@@ -39,7 +39,7 @@ async function recommendations(actor, { requestId, donationId } = {}, internal =
   }).maxTimeMS(3500);
   const now = new Date();
   const candidates = await Donation.find({
-    ...(donationId ? { _id: donationId } : {}),
+    ...(donationId ? { _id: { $eq: donationId } } : {}),
     status: 'available', donor: { $ne: actor._id }, delivery: { $exists: false }, safetyHold: { $exists: false },
     'claimedBy.recipient': null, expiryDate: { $gt: now }, 'pickupWindow.endTime': { $gt: now },
     ...(demand && demand.foodType !== 'other' ? { foodType: demand.foodType } : {})
@@ -112,7 +112,7 @@ async function claim(id, actor, io, requestId, demandId) {
   const match = result.recommendations.find(item => String(item._id) === String(id));
   if (!match) throw new HttpError(409, 'This recommendation is no longer eligible. Refresh your matches.');
   let demand;
-  if (demandId) demand = await FoodRequest.findOne({ _id: demandId, recipient: actor._id, status: 'open' });
+  if (demandId) demand = await FoodRequest.findOne({ _id: { $eq: demandId }, recipient: actor._id, status: 'open' });
   if (demandId && !demand) throw new HttpError(409, 'The food request changed. Refresh your matches.');
   return require('../donations/service').change('claim', id, actor, io, requestId, async (donation, session) => {
     const current = await Preferences.findOne({ owner: actor._id }, null, { session });
@@ -120,7 +120,7 @@ async function claim(id, actor, io, requestId, demandId) {
       throw new HttpError(409, 'Requirements or listing changed. Refresh your matches.');
     }
     if (demandId) {
-      const currentDemand = await FoodRequest.findOne({ _id: demandId, recipient: actor._id, status: 'open',
+      const currentDemand = await FoodRequest.findOne({ _id: { $eq: demandId }, recipient: actor._id, status: 'open',
         updatedAt: demand.updatedAt, $or: [{ expiresAt: { $exists: false } }, { expiresAt: { $gt: new Date() } }]
       }, null, { session });
       if (!currentDemand || !demandCompatible(donation, currentDemand) || (currentDemand.foodType !== 'other' && currentDemand.foodType !== donation.foodType) ||
@@ -128,7 +128,7 @@ async function claim(id, actor, io, requestId, demandId) {
             donation.quantity.amount > currentDemand.structuredQuantity.amount))) {
         throw new HttpError(409, 'The request is no longer compatible');
       }
-      if (session) await FoodRequest.updateOne({ _id: demandId, updatedAt: currentDemand.updatedAt },
+      if (session) await FoodRequest.updateOne({ _id: currentDemand._id, updatedAt: currentDemand.updatedAt },
         { $inc: { __v: 1 } }, { session, timestamps: false });
     }
     checkFood(donation, foodSafetyPolicy(), false);

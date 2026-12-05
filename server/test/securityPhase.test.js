@@ -160,7 +160,10 @@ test('invalid structured input is rejected and nearby recipients must opt in', a
   const donor = await login('near-donor@example.com').expect(200);
   await User.updateOne({ _id: recipient.id }, { $set: { 'profile.location.coordinates': [73.853, 18.514] } });
   await request(app).put('/api/users/profile').set(bearer(donor)).send({ profile: { firstName: { $ne: 'fixture' } } }).expect(400);
-  const nearby = () => request(app).get('/api/users/nearby-recipients?latitude=18.5&longitude=73.9').set(bearer(donor)).expect(200);
+  await request(app).get('/api/users/nearby-recipients?latitude=18.5&longitude=73.9')
+    .set(bearer(donor)).expect('Allow', 'POST').expect(405);
+  const nearby = () => request(app).post('/api/users/nearby-recipients').set(bearer(donor))
+    .send({ latitude: 18.5, longitude: 73.9 }).expect('Cache-Control', 'no-store').expect(200);
   expect((await nearby()).body.recipients).toHaveLength(0);
   await User.updateOne({ _id: recipient.id }, { $set: { 'preferences.shareNearby': true, 'profile.phone': '+1234567890' } });
   const { recipients } = (await nearby()).body;

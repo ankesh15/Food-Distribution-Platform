@@ -284,7 +284,8 @@ describe('Donation lifecycle, validation and real MongoDB contention', () => {
     const near = await create({ title: 'Near point', location: coords(0.01) });
     const distant = await create({ title: 'Distant point', location: coords(40) });
     const unknown = await create({ title: 'Unknown point', location: coords(0) });
-    const response = await request(app).get('/api/donations?latitude=0&longitude=0&maxDistance=10&status=available').expect(200);
+    const response = await request(app).post('/api/donations/search')
+      .send({ latitude: 0, longitude: 0, maxDistance: 10, status: 'available' }).expect(200);
     const ids = response.body.donations.map(item => item._id);
     expect(ids).toContain(near._id);
     expect(ids).not.toContain(distant._id);
@@ -332,7 +333,12 @@ describe('Donation lifecycle, validation and real MongoDB contention', () => {
     await request(app).get(`/api/donations?${query}`).expect(400);
   });
   test('geospatial discovery and literal regex search return valid counts', async () => {
-    await request(app).get('/api/donations?latitude=18.52&longitude=73.85&maxDistance=20').expect(200);
+    const coordinates = { latitude: 18.52, longitude: 73.85, maxDistance: 20 };
+    await request(app).post('/api/donations/search').send(coordinates).expect(200);
+    await request(app).get('/api/donations').query(coordinates).expect(400);
+    await request(app).post('/api/donations/search').query(coordinates).send(coordinates).expect(400);
+    await request(app).post('/api/donations/search').send({ ...coordinates, latitude: [18.52] }).expect(400);
+    await request(app).post('/api/donations/search').send({ ...coordinates, latitude: 100 }).expect(400);
     const result = await request(app).get('/api/donations?search=%28a%2B%29%2B%24').expect(200);
     expect(result.body.total).toBe(0);
   });

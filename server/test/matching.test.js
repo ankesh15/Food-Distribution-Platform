@@ -183,12 +183,14 @@ test('nearby and viewport search use coarse positions and the existing geospatia
   await Donation.create(fixture());
   await Donation.create(fixture({ location: { address: { street: 'Distant private location', city: 'Mumbai', state: 'MH', zipCode: '400001' },
     coordinates: { type: 'Point', coordinates: [72.87, 19.07] } } }));
-  const response = await request(app).get('/api/donations?latitude=18.5&longitude=73.9&maxDistance=10&sortBy=distance&sortOrder=asc').expect(200);
+  const search = filters => request(app).post('/api/donations/search').send(filters);
+  const response = await search({ latitude: 18.5, longitude: 73.9, maxDistance: 10, sortBy: 'distance', sortOrder: 'asc' })
+    .expect('Cache-Control', 'no-store').expect(200);
   expect(response.body.donations).toHaveLength(1);
   expect(JSON.stringify(response.body)).not.toContain('Private fixture address');
-  const viewport = await request(app).get('/api/donations?west=73.89&east=73.91&south=18.49&north=18.51').expect(200);
+  const viewport = await search({ west: 73.89, east: 73.91, south: 18.49, north: 18.51 }).expect(200);
   expect(viewport.body.donations).toHaveLength(1);
-  await request(app).get('/api/donations?west=10&east=-10&south=-5&north=5').expect(400);
+  await search({ west: 10, east: -10, south: -5, north: 5 }).expect(400);
   const explain = await Donation.find({ 'location.coordinates': { $geoWithin: { $centerSphere: [[73.9, 18.5], 15 / 3958.8] } } })
     .explain('executionStats');
   expect(explain.executionStats.nReturned).toBe(1);

@@ -35,10 +35,10 @@ const statusExpression = now => ({ $cond: [
  * @param {DonationStatus | undefined} status
  */
 function applyStatus(query, status, now = new Date()) {
-  if (status && expirable.includes(status)) Object.assign(query, { status, ...openWindow(now) });
+  if (status && expirable.includes(status)) Object.assign(query, { status: { $eq: status }, ...openWindow(now) });
   else if (status === 'expired') {
     (query.$and ??= []).push({ $or: [{ status: 'expired' }, { status: { $in: expirable }, $or: closedWindow(now) }] });
-  } else if (status) query.status = status;
+  } else if (status) query.status = { $eq: status };
 }
 
 module.exports = { statuses, openWindow, closedWindow, openWindowExpression, effectiveStatus, statusExpression, applyStatus };

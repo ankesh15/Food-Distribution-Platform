@@ -10,7 +10,13 @@ async function storeImage(req, res) {
 }
 
 async function list(req, res) {
-  try { res.json(await service.list(req.query)); }
+  const { page, limit, status, foodType, search, isUrgent, sortBy, sortOrder } = req.query;
+  try { res.json(await service.list({ page, limit, status, foodType, search, isUrgent, sortBy, sortOrder })); }
+  catch (error) { sendError(res, error, 'Failed to get donations'); }
+}
+async function search(req, res) {
+  res.set('Cache-Control', 'no-store');
+  try { res.json(await service.list(req.body)); }
   catch (error) { sendError(res, error, 'Failed to get donations'); }
 }
 async function detail(req, res) {
@@ -47,4 +53,4 @@ function action(name) {
   };
 }
 
-module.exports = { storeImage, list, detail, create, edit, remove, action };
+module.exports = { storeImage, list, search, detail, create, edit, remove, action };

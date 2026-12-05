@@ -973,6 +973,17 @@ paths:
           $ref: '#/components/responses/Error500'
   /api/users/nearby-recipients:
     get:
+      operationId: legacyNearbyRecipients
+      tags:
+      - Users
+      summary: Deprecated nearby-recipient search method
+      deprecated: true
+      security:
+      - bearerAuth: []
+      responses:
+        '405':
+          description: Send the coordinates in the JSON body of a POST request.
+    post:
       operationId: nearbyRecipients
       tags:
       - Users
@@ -982,10 +993,16 @@ paths:
       x-roles:
       - donor
       - admin
-      parameters:
-      - $ref: '#/components/parameters/Latitude'
-      - $ref: '#/components/parameters/Longitude'
-      - $ref: '#/components/parameters/Radius'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NearbySearch'
+            example:
+              latitude: 18.5
+              longitude: 73.9
+              maxDistance: 25
       responses:
         '200':
           description: Find opted-in recipients near a coarse point
@@ -1155,7 +1172,7 @@ paths:
       tags:
       - Donations
       summary: Discover available and historical listings
-      description: Public output uses a coarse location and hides the claimant and private pickup information.
+      description: Public output uses a coarse location and hides private pickup information. Use POST /api/donations/search for location filters.
       security: []
       parameters:
       - $ref: '#/components/parameters/PageNumber'
@@ -1172,33 +1189,6 @@ paths:
           enum:
           - 'true'
           - 'false'
-      - $ref: '#/components/parameters/Latitude'
-      - $ref: '#/components/parameters/Longitude'
-      - $ref: '#/components/parameters/Radius'
-      - name: west
-        in: query
-        schema:
-          type: number
-        description: All four ordered bounds required together. Applied to coarse public points; antimeridian
-          crossing unsupported.
-      - name: east
-        in: query
-        schema:
-          type: number
-        description: All four ordered bounds required together. Applied to coarse public points; antimeridian
-          crossing unsupported.
-      - name: south
-        in: query
-        schema:
-          type: number
-        description: All four ordered bounds required together. Applied to coarse public points; antimeridian
-          crossing unsupported.
-      - name: north
-        in: query
-        schema:
-          type: number
-        description: All four ordered bounds required together. Applied to coarse public points; antimeridian
-          crossing unsupported.
       responses:
         '200':
           description: Discover available and historical listings
@@ -1272,6 +1262,47 @@ paths:
           $ref: '#/components/responses/Error409'
         '413':
           $ref: '#/components/responses/Error413'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/donations/search:
+    post:
+      operationId: searchDonations
+      tags:
+      - Donations
+      summary: Search public listings by radius or map viewport
+      description: Coordinates go in the JSON body so they are excluded from request URLs. Returned locations are approximate.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DonationMapSearch'
+            example:
+              latitude: 18.5
+              longitude: 73.9
+              maxDistance: 25
+              sortBy: distance
+              sortOrder: asc
+              status: available
+      responses:
+        '200':
+          description: Paginated donation listings
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationList'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
         '429':
           $ref: '#/components/responses/Error429'
         '500':
@@ -6446,6 +6477,64 @@ components:
           type: string
       required:
       - donation
+    NearbySearch:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude:
+          $ref: '#/components/schemas/Latitude'
+        longitude:
+          $ref: '#/components/schemas/Longitude'
+        maxDistance:
+          type: number
+          minimum: 0.1
+          maximum: 100
+          default: 50
+          description: Radius in miles.
+    Latitude:
+      type: number
+      minimum: -90
+      maximum: 90
+    Longitude:
+      type: number
+      minimum: -180
+      maximum: 180
+    DonationMapSearch:
+      type: object
+      description: Supply both coordinates for radius searches or distance sorting. Viewport searches require all four ordered bounds.
+      properties:
+        latitude:
+          $ref: '#/components/schemas/Latitude'
+        longitude:
+          $ref: '#/components/schemas/Longitude'
+        west:
+          $ref: '#/components/schemas/Longitude'
+        east:
+          $ref: '#/components/schemas/Longitude'
+        south:
+          $ref: '#/components/schemas/Latitude'
+        north:
+          $ref: '#/components/schemas/Latitude'
+        maxDistance:
+          $ref: '#/components/schemas/NearbySearch/properties/maxDistance'
+        page:
+          $ref: '#/components/parameters/PageNumber/schema'
+        limit:
+          $ref: '#/components/parameters/Limit10/schema'
+        status:
+          $ref: '#/components/parameters/DonationStatus/schema'
+        foodType:
+          $ref: '#/components/parameters/FoodType/schema'
+        search:
+          $ref: '#/components/parameters/SearchTerm/schema'
+        sortBy:
+          type: string
+          enum: [createdAt, expiryDate, pickupWindow.startTime, title, isUrgent, distance]
+        sortOrder:
+          $ref: '#/components/parameters/SortOrder/schema'
+        isUrgent:
+          type: string
+          enum: ['true', 'false']
     DonationList:
       allOf:
       - $ref: '#/components/schemas/Page'
@@ -7235,30 +7324,6 @@ components:
         - asc
         - desc
         default: desc
-    Latitude:
-      name: latitude
-      in: query
-      schema:
-        type: number
-        minimum: -90
-        maximum: 90
-      description: Supply both latitude and longitude. Search uses public coarse coordinates.
-    Longitude:
-      name: longitude
-      in: query
-      schema:
-        type: number
-        minimum: -180
-        maximum: 180
-    Radius:
-      name: maxDistance
-      in: query
-      schema:
-        type: number
-        minimum: 0.1
-        maximum: 100
-        default: 50
-      description: Radius in miles.
   responses:
     Error400:
       description: Invalid request or field validation failed

@@ -277,10 +277,12 @@ describe('Food Distribution Platform — Comprehensive Integration & Regression 
   });
 
   describe('7. Geospatial Index Query Verification (BUG-04)', () => {
-    it('GET /api/users/nearby-recipients executes without 2dsphere index errors', async () => {
+    it('POST /api/users/nearby-recipients executes without 2dsphere index errors', async () => {
       const res = await request(app)
-        .get('/api/users/nearby-recipients?latitude=40.7128&longitude=-74.0060&maxDistance=25')
+        .post('/api/users/nearby-recipients')
         .set('Authorization', `Bearer ${donorToken}`)
+        .send({ latitude: 40.7128, longitude: -74.006, maxDistance: 25 })
+        .expect('Cache-Control', 'no-store')
         .expect(200);
 
       expect(res.body).toHaveProperty('recipients');

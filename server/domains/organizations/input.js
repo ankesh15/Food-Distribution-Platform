@@ -43,7 +43,11 @@ function profile(body, actorRole) {
   const individual = ['individual-donor', 'individual-volunteer'].includes(type);
   if (!object(body.contact)) throw new HttpError(400, 'Provide valid contact information');
   const email = text(body.contact.email, 254, 'contact email', true);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Provide valid contact email');
+  const domain = email.slice(email.indexOf('@') + 1);
+  const domainDot = domain.indexOf('.', 1);
+  if (!/^[^\s@]+@[^\s@]+$/.test(email) || domainDot < 1 || domainDot === domain.length - 1) {
+    throw new HttpError(400, 'Provide valid contact email');
+  }
   const phone = text(body.contact.phone, 24, 'contact phone');
   if (phone && !/^[+()\d .-]{5,24}$/.test(phone)) throw new HttpError(400, 'Provide valid contact phone');
   const result = { type, name: text(body.name, 120, 'name', true), contact: { email, phone } };

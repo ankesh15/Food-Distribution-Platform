@@ -109,7 +109,8 @@ const updateLocation = async (req, res) => {
 
 const nearbyRecipients = async (req, res) => {
   try {
-    const { latitude, longitude, maxDistance = 50 } = req.query;
+    const { latitude, longitude, maxDistance = 50 } = req.body;
+    res.set('Cache-Control', 'no-store');
 
     if (latitude === undefined || longitude === undefined) {
       return res.status(400).json({ message: 'Latitude and longitude are required' });

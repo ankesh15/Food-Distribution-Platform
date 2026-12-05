@@ -17,6 +17,11 @@ test("backup encryption authenticates metadata/ciphertext, rejects wrong keys an
     );
     await decrypt(enc, plain, key);
     expect(fs.readFileSync(plain)).toEqual(fs.readFileSync(raw));
+    const truncated = path.join(dir, "truncated");
+    const rejectedOutput = path.join(dir, "incomplete");
+    fs.writeFileSync(truncated, fs.readFileSync(enc).subarray(0, 20));
+    await expect(decrypt(truncated, rejectedOutput, key)).rejects.toThrow("Invalid backup");
+    expect(fs.existsSync(rejectedOutput)).toBe(false);
     await expect(decrypt(enc, plain, key)).rejects.toThrow();
     expect(fs.readFileSync(plain)).toEqual(fs.readFileSync(raw));
     await expect(encrypt(raw, enc, key)).rejects.toThrow();

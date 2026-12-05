@@ -33,37 +33,34 @@ async function encrypt(input, output, key) {
   fs.appendFileSync(output, cipher.getAuthTag());
 }
 async function decrypt(input, output, key) {
-  const size = fs.statSync(input).size,
-    headerLength = magic.length + 12;
-  if (size <= headerLength + 16) throw new Error("Invalid backup");
-  const handle = fs.openSync(input, "r"),
-    head = Buffer.alloc(headerLength),
-    tag = Buffer.alloc(16);
+  const handle = await fs.promises.open(input, "r");
   try {
-    fs.readSync(handle, head, 0, head.length, 0);
-    fs.readSync(handle, tag, 0, 16, size - 16);
+    const { size } = await handle.stat();
+    const headerLength = magic.length + 12;
+    if (size <= headerLength + 16) throw new Error("Invalid backup");
+    const head = Buffer.alloc(headerLength);
+    const tag = Buffer.alloc(16);
+    if ((await handle.read(head, 0, head.length, 0)).bytesRead !== head.length ||
+        (await handle.read(tag, 0, tag.length, size - tag.length)).bytesRead !== tag.length ||
+        !head.subarray(0, magic.length).equals(magic)) {
+      throw new Error("Invalid backup version");
+    }
+    const cipher = crypto.createDecipheriv("aes-256-gcm", key, head.subarray(magic.length));
+    cipher.setAAD(head);
+    cipher.setAuthTag(tag);
+    const outputHandle = fs.openSync(output, "wx", 0o600);
+    try {
+      await pipeline(
+        handle.createReadStream({ start: headerLength, end: size - tag.length - 1, autoClose: false }),
+        cipher,
+        fs.createWriteStream(output, { fd: outputHandle }),
+      );
+    } catch {
+      fs.rmSync(output, { force: true });
+      throw new Error("Backup integrity verification failed");
+    }
   } finally {
-    fs.closeSync(handle);
-  }
-  if (!head.subarray(0, magic.length).equals(magic))
-    throw new Error("Invalid backup version");
-  const cipher = crypto.createDecipheriv(
-    "aes-256-gcm",
-    key,
-    head.subarray(magic.length),
-  );
-  cipher.setAAD(head);
-  cipher.setAuthTag(tag);
-  const outputHandle = fs.openSync(output, "wx", 0o600);
-  try {
-    await pipeline(
-      fs.createReadStream(input, { start: headerLength, end: size - 17 }),
-      cipher,
-      fs.createWriteStream(output, { fd: outputHandle }),
-    );
-  } catch {
-    fs.rmSync(output, { force: true });
-    throw new Error("Backup integrity verification failed");
+    await handle.close();
   }
 }
 async function withDatabase(file, action) {

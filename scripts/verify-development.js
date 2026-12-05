@@ -160,8 +160,11 @@ const compose = (args) =>
     const session = await login.json();
     assert.ok(session.accessToken);
     assert.equal(session.user.email, email);
+    const report = process.env.FOODSHARE_DEVELOPMENT_SMOKE_OUTPUT || path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), "foodshare-development-report-")), "smoke.json",
+    );
     fs.writeFileSync(
-      process.env.FOODSHARE_DEVELOPMENT_SMOKE_OUTPUT || path.join(os.tmpdir(), "foodshare-development-smoke.json"),
+      report,
       JSON.stringify(
         {
           scope: "disposable development Compose; no saved .env",
@@ -181,7 +184,9 @@ const compose = (args) =>
         null,
         2,
       ) + "\n",
+      { flag: "wx", mode: 0o600 },
     );
+    console.log("Development smoke report:", report);
     console.log("PASS isolated development Compose and Vite/API proxy");
   } finally {
     if (configured) compose(["down", "--volumes", "--remove-orphans"]);

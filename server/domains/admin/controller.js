@@ -8,7 +8,7 @@ const { pickupJobs } = require('../../jobs/donationDelivery');
 const { enqueue, processOne, health } = require('../../jobs/queue');
 
 const { applyStatus } = require('../../utils/donationStatus');
-const { escapeRegex } = require('../../utils/query');
+const { escapeRegex, donationSort } = require('../../utils/query');
 const { HttpError, sendError } = require('../../utils/httpError');
 const { platformStats } = require('./stats');
 
@@ -23,16 +23,17 @@ const users = async (req, res) => {
 
     const query = {};
 
-    if (role) query.role = role;
+    if (role) query.role = { $eq: role };
     if (isActive !== undefined) query.isActive = isActive === 'true';
 
     if (search) {
+      const expression = new RegExp(escapeRegex(search), 'i');
       query.$or = [
-        { 'profile.firstName': { $regex: escapeRegex(search), $options: 'i' } },
-        { 'profile.lastName': { $regex: escapeRegex(search), $options: 'i' } },
-        { email: { $regex: escapeRegex(search), $options: 'i' } },
-        { username: { $regex: escapeRegex(search), $options: 'i' } },
-        { 'profile.organization': { $regex: escapeRegex(search), $options: 'i' } }
+        { 'profile.firstName': { $regex: expression } },
+        { 'profile.lastName': { $regex: expression } },
+        { email: { $regex: expression } },
+        { username: { $regex: expression } },
+        { 'profile.organization': { $regex: expression } }
       ];
     }
 
@@ -137,12 +138,12 @@ const donations = async (req, res) => {
     const query = {};
 
     applyStatus(query, status);
-    if (foodType) query.foodType = foodType;
-    if (donor) query.donor = donor;
-    if (recipient) query['claimedBy.recipient'] = recipient;
+    if (foodType) query.foodType = { $eq: foodType };
+    if (donor) query.donor = { $eq: donor };
+    if (recipient) query['claimedBy.recipient'] = { $eq: recipient };
     if (search?.trim()) {
-      const term = escapeRegex(search.trim());
-      (query.$and ??= []).push({ $or: ['title', 'description', 'location.address.city'].map(field => ({ [field]: { $regex: term, $options: 'i' } })) });
+      const term = new RegExp(escapeRegex(search.trim()), 'i');
+      (query.$and ??= []).push({ $or: ['title', 'description', 'location.address.city'].map(field => ({ [field]: { $regex: term } })) });
     }
 
     if (dateFrom || dateTo) {
@@ -151,10 +152,8 @@ const donations = async (req, res) => {
       if (dateTo) query.createdAt.$lte = new Date(dateTo);
     }
 
-    const sortOptions = { [sortBy]: sortOrder === 'desc' ? -1 : 1, _id: -1 };
-
     const donations = await Donation.find(query).select('+safetyHold')
-      .sort(sortOptions)
+      .sort(donationSort(sortBy, sortOrder))
       .limit(parseInt(limit))
       .skip((parseInt(page) - 1) * parseInt(limit))
       .populate('donor', 'profile.firstName profile.lastName profile.organization email')
