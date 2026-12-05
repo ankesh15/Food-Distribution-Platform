@@ -97,7 +97,17 @@ export default function AdminPanel() {
       ].map(([label, value]) => <Grid key={label} size={{ xs: 6, md: 3 }}><Card><CardContent><Typography color="text.secondary">{label}</Typography><Typography variant="h2">{value}</Typography></CardContent></Card></Grid>)}
     </Grid>}
     <OperationsHealth />
-    <Tabs value={tab} onChange={(event, value) => { setTab(value); setPage(1); setActionError(''); }} sx={{ mb: 2 }} aria-label="Administration sections">
+    <Tabs
+      value={tab}
+      onChange={(event, value) => { setTab(value); setPage(1); setActionError(''); }}
+      aria-label="Administration sections"
+      sx={theme => ({
+        mb: 2,
+        [theme.breakpoints.down('sm')]: {
+          '& .MuiTab-root': { flex: 1, minWidth: 0, px: 1 },
+        },
+      })}
+    >
       <Tab label="User accounts" /><Tab label="Donation listings" />
     </Tabs>
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>

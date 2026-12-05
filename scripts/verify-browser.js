@@ -230,6 +230,27 @@ async function main() {
       })()`);
       await roleTab.wait('!document.querySelector("main input[type=password]") && !!document.querySelector("main h1")');
       for(const route of routes) await inspect(roleTab,route,[320,390,1440]);
+      if (role === 'admin') {
+        await roleTab.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 900, deviceScaleFactor: 1, mobile: true });
+        await roleTab.open('/admin');
+        await roleTab.wait(`!!document.querySelector('[role=tablist][aria-label="Administration sections"]') && !!document.querySelector('main tbody')?.textContent.includes('Browser Fixture')`);
+        await roleTab.evaluate(`(() => {
+          document.documentElement.style.fontSize = '150%';
+          document.querySelector('[role=tablist]').scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
+        })()`);
+        const listings = await roleTab.evaluate(`(() => {
+          const tabList = document.querySelector('[role=tablist]');
+          const tab = [...tabList.querySelectorAll('[role=tab]')].find(item => item.textContent === 'Donation listings');
+          const bounds = tab.getBoundingClientRect();
+          const visibleRight = Math.min(innerWidth, tabList.getBoundingClientRect().right);
+          return { left: bounds.left, right: bounds.right, visibleRight, x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+        })()`);
+        assert.ok(listings.left >= 0 && listings.right <= listings.visibleRight, `Donation listings tab must fit at 320px with enlarged text: ${JSON.stringify(listings)}`);
+        await roleTab.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: listings.x, y: listings.y }] });
+        await roleTab.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await roleTab.wait('document.querySelector("[role=tab][aria-selected=true]")?.textContent === "Donation listings" && !!document.querySelector("main tbody")?.textContent.includes("Browser sample")');
+        console.log('PASS tapping the admin donation listings tab at 320px with enlarged text loads donation records');
+      }
     }
     const signupTab = await tab();
     await signupTab.send('Network.clearBrowserCookies');
