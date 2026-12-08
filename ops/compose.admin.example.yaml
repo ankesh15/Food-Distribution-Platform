@@ -1,0 +1,8 @@
+# Optional LOCAL development override. Supply a protected, dev-only email->Base32 TOTP key map.
+# Never reuse production authenticator keys. No default administrator is created.
+services:
+  app:
+    environment:
+      ADMIN_TOTP_KEYS_FILE: /run/secrets/development-mfa
+    volumes:
+      - ${FOODSHARE_DEV_MFA_FILE:?Set an absolute development MFA JSON path}:/run/secrets/development-mfa:ro

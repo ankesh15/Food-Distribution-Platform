@@ -1,0 +1,30 @@
+{
+    log default {
+        format filter {
+            wrap json
+            fields {
+                request delete
+                remote_ip delete
+                remote_addr delete
+                client_ip delete
+            }
+        }
+    }
+}
+
+{$FOODSHARE_DOMAIN} {
+    encode zstd gzip
+    request_body {
+        max_size 6MB
+    }
+    reverse_proxy app:5000 {
+        transport http {
+            dial_timeout 5s
+            response_header_timeout 30s
+            read_timeout 60s
+            write_timeout 60s
+        }
+    }
+    header -Server
+    # No access logs: recovery links and tracking query values must not reach proxy logs.
+}

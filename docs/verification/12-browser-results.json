@@ -1,0 +1,1010 @@
+[
+  {
+    "route": "/dashboard",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 188,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 19.799999997019768
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/dashboard",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 188,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 19.799999997019768
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/dashboard",
+    "width": 768,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 188,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 19.799999997019768
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/dashboard",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 188,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 19.799999997019768
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/donations",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 132,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/donations",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 132,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/create-donation",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 396,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4.300000004470348
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/create-donation",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 396,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4.300000004470348
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/requests",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 92,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.600000001490116
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/requests",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 92,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.600000001490116
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/profile",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 164,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/profile",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 164,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/notifications",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 108,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/notifications",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 108,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/map",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 104,
+      "cls": 0.00003791152263374486,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4.399999998509884
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/map",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 104,
+      "cls": 0.00003791152263374486,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4.399999998509884
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/deliveries",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 88,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.7999999970197678
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/deliveries",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 88,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.7999999970197678
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/verification",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 88,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.6999999955296516
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/verification",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 88,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.6999999955296516
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/safety",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 112,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4.199999995529652
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/safety",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 112,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4.199999995529652
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 136,
+      "cls": 0.0016479950327932097,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.4000000059604645
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 136,
+      "cls": 0.0016479950327932097,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.4000000059604645
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 192,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 192,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 192,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/login",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 432,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4.199999995529652
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/login",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 432,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4.199999995529652
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/login",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 1132,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 4.199999995529652
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/register?role=volunteer",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 444,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/register?role=volunteer",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 444,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/register?role=volunteer",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 1180,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/forgot-password",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 380,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5999999940395355
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/forgot-password",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 380,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5999999940395355
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/forgot-password",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 380,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5999999940395355
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/dashboard",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 160,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 40.899999998509884
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/dashboard",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 160,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 40.899999998509884
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/dashboard",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 160,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 40.899999998509884
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/recommendations",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 144,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/recommendations",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 144,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/recommendations",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 144,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/requests",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 100,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.899999998509884
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/requests",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 100,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.899999998509884
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/requests",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 100,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.899999998509884
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 148,
+      "cls": 0.0016479950327932097,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 148,
+      "cls": 0.0016479950327932097,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 148,
+      "cls": 0.0016479950327932097,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.5
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/deliveries",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 116,
+      "cls": 0.009007992649892712,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 11.400000005960464
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/deliveries",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 116,
+      "cls": 0.009007992649892712,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 11.400000005960464
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/deliveries",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 116,
+      "cls": 0.009007992649892712,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 11.400000005960464
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/verification",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 112,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.7999999970197678
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/verification",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 112,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.7999999970197678
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/verification",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 112,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.7999999970197678
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 136,
+      "cls": 0.0005973315329218107,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.600000001490116
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 136,
+      "cls": 0.0005973315329218107,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.600000001490116
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 136,
+      "cls": 0.0005973315329218107,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.600000001490116
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/admin",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 188,
+      "cls": 0.128409855831743,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 45.80000000447035
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/admin",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 188,
+      "cls": 0.128409855831743,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 45.80000000447035
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/admin",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 188,
+      "cls": 0.128409855831743,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 45.80000000447035
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/verification",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 108,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.8000000044703484
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/verification",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 108,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.8000000044703484
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/verification",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 108,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.8000000044703484
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/safety",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 100,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.600000001490116
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/safety",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 100,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.600000001490116
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/safety",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 100,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.600000001490116
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/deliveries",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 100,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.2999999970197678
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/deliveries",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 100,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.2999999970197678
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/deliveries",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 100,
+      "cls": 0,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.2999999970197678
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 320,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 136,
+      "cls": 0.0014425463766718106,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.8000000044703484
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 390,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 136,
+      "cls": 0.0014425463766718106,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.8000000044703484
+    },
+    "violations": [],
+    "incomplete": 1
+  },
+  {
+    "route": "/analytics",
+    "width": 1440,
+    "clippedControls": [],
+    "performance": {
+      "lcpMs": 136,
+      "cls": 0.0014425463766718106,
+      "observedInteractions": 0,
+      "longestEventMs": null,
+      "ttfbMs": 3.8000000044703484
+    },
+    "violations": [],
+    "incomplete": 1
+  }
+]

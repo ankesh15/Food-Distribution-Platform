@@ -1,0 +1,9 @@
+# Reviewed false positives only; exact historical commit/file/rule/line fingerprints.
+# Five disposable integration fixture passwords and one English documentation sentence.
+# See docs/verification/13-secret-review.json. Future commits/lines are NOT excluded.
+d5a321d9accec8db1067dcc9209a01c473e97d24:server/test/matching.test.js:generic-api-key:34
+d5a321d9accec8db1067dcc9209a01c473e97d24:server/test/matching.test.js:generic-api-key:36
+d393d8b6eef15bc6695ab41070aed078fbfbb066:server/test/databaseArchitecture.test.js:generic-api-key:24
+d393d8b6eef15bc6695ab41070aed078fbfbb066:server/test/databaseArchitecture.test.js:generic-api-key:25
+5b61d9df56e5b67a2164ad4987ec9b00867d8189:server/test/securityPhase.test.js:generic-api-key:36
+54c66e63f66dc5d6dc8b6e4ca4e9df65b05cf41c:docs/IMPLEMENTATION_REPORT.md:generic-api-key:79

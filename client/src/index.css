@@ -122,3 +122,23 @@ button, input, select, textarea { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Workspace surfaces and touch controls share the application design tokens. */
+html, body, #root { min-width: 0; }
+body { margin: 0; background: #f5f7f4; }
+main { min-width: 0; }
+main h1, main h2, main h3 { overflow-wrap: anywhere; }
+main img { max-width: 100%; }
+.MuiTableContainer-root { overscroll-behavior-inline: contain; }
+.MuiDialogContent-root { overflow-wrap: anywhere; }
+.MuiPagination-ul { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .MuiContainer-root { padding-inline: 16px; }
+  .MuiCardContent-root { padding: 20px; }
+  .MuiStack-root { min-width: 0; }
+}
+@media (prefers-contrast: more) {
+  .MuiButton-outlined { border-width: 2px; }
+  .MuiCard-root { border-color: #52645b; }
+}
+html[data-density="compact"] .MuiTableCell-root { padding-block: 8px; }

@@ -1,0 +1,12 @@
+{
+  "edit": { "from": ["available"] },
+  "claim": { "from": ["available"], "to": "claimed" },
+  "pickup": { "from": ["claimed"], "to": "picked-up" },
+  "complete": { "from": ["picked-up"], "to": "completed" },
+  "cancel": {
+    "from": ["available", "claimed"],
+    "claimedFrom": ["expired"],
+    "to": "cancelled"
+  },
+  "delete": { "from": ["cancelled"], "unclaimedFrom": ["available", "expired"] }
+}

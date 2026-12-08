@@ -1,0 +1,15 @@
+{
+  "types": [
+    "food-safety",
+    "donation-rejection",
+    "inappropriate-listing",
+    "abuse"
+  ],
+  "transitions": {
+    "open": ["investigating"],
+    "investigating": ["escalated", "resolved"],
+    "escalated": ["investigating", "resolved"],
+    "resolved": []
+  },
+  "dispositions": ["none", "hold", "release", "disposal-required", "disposed"]
+}

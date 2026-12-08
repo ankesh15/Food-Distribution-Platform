@@ -1,0 +1,430 @@
+[
+  {
+    "status": "M",
+    "path": ".dockerignore"
+  },
+  {
+    "status": "M",
+    "path": ".env.example"
+  },
+  {
+    "status": "M",
+    "path": ".github/workflows/ci.yml"
+  },
+  {
+    "status": "M",
+    "path": ".gitignore"
+  },
+  {
+    "status": "M",
+    "path": "Dockerfile"
+  },
+  {
+    "status": "M",
+    "path": "README.md"
+  },
+  {
+    "status": "M",
+    "path": "client/src/App.jsx"
+  },
+  {
+    "status": "M",
+    "path": "docs/api/openapi.yaml"
+  },
+  {
+    "status": "M",
+    "path": "docs/v2/01_FEATURE_INVENTORY.md"
+  },
+  {
+    "status": "M",
+    "path": "docs/v2/01_IMPLEMENTATION_BACKLOG.md"
+  },
+  {
+    "status": "M",
+    "path": "docs/v2/03_THREAT_MODEL.md"
+  },
+  {
+    "status": "M",
+    "path": "docs/v2/05_ARCHITECTURE.md"
+  },
+  {
+    "status": "M",
+    "path": "docs/v2/DEVELOPMENT_PROGRESS.md"
+  },
+  {
+    "status": "M",
+    "path": "docs/v2/PROGRESS.md"
+  },
+  {
+    "status": "M",
+    "path": "package.json"
+  },
+  {
+    "status": "M",
+    "path": "scripts/create-admin.js"
+  },
+  {
+    "status": "M",
+    "path": "scripts/verify-browser.js"
+  },
+  {
+    "status": "M",
+    "path": "server/domains/admin/routes.js"
+  },
+  {
+    "status": "M",
+    "path": "server/domains/analytics/forecast.js"
+  },
+  {
+    "status": "M",
+    "path": "server/domains/analytics/service.js"
+  },
+  {
+    "status": "M",
+    "path": "server/domains/auth/routes.js"
+  },
+  {
+    "status": "M",
+    "path": "server/domains/donations/safety.js"
+  },
+  {
+    "status": "M",
+    "path": "server/domains/logistics/routes.js"
+  },
+  {
+    "status": "M",
+    "path": "server/domains/matching/routing.js"
+  },
+  {
+    "status": "M",
+    "path": "server/domains/users/routes.js"
+  },
+  {
+    "status": "M",
+    "path": "server/index.js"
+  },
+  {
+    "status": "M",
+    "path": "server/jobs/queue.js"
+  },
+  {
+    "status": "M",
+    "path": "server/test/config.test.js"
+  },
+  {
+    "status": "M",
+    "path": "server/test/databaseArchitecture.test.js"
+  },
+  {
+    "status": "M",
+    "path": "server/test/foodSafety.test.js"
+  },
+  {
+    "status": "M",
+    "path": "server/test/logistics.test.js"
+  },
+  {
+    "status": "M",
+    "path": "server/test/platform.test.js"
+  },
+  {
+    "status": "M",
+    "path": "server/test/setup.js"
+  },
+  {
+    "status": "M",
+    "path": "server/test/test.js"
+  },
+  {
+    "status": "M",
+    "path": "server/utils/logger.js"
+  },
+  {
+    "status": "??",
+    "path": ".env.production.example"
+  },
+  {
+    "status": "??",
+    "path": ".gitleaksignore"
+  },
+  {
+    "status": "??",
+    "path": "client/src/components/AppErrorBoundary.jsx"
+  },
+  {
+    "status": "??",
+    "path": "client/src/components/AppErrorBoundary.test.jsx"
+  },
+  {
+    "status": "??",
+    "path": "compose.development.yaml"
+  },
+  {
+    "status": "??",
+    "path": "compose.production.yaml"
+  },
+  {
+    "status": "??",
+    "path": "docs/learning/COMPLETE_PROJECT_GUIDE.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/learning/INTERVIEW_PREPARATION.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/learning/PORTFOLIO_AND_RESUME.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/12_ACCESSIBILITY_REPORT.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/12_BUG_FIXES.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/12_IMPLEMENTATION_REPORT.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/12_LOAD_TEST_REPORT.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/12_ML_VERIFICATION.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/12_PERFORMANCE_REPORT.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/12_SECURITY_REGRESSION.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/12_TEST_REPORT.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/13_CICD.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/13_DEPLOYMENT_GUIDE.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/13_DISASTER_RECOVERY.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/13_DOCKER_GUIDE.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/13_IMPLEMENTATION_REPORT.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/13_INFRASTRUCTURE.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/13_MONITORING.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/13_OPERATIONS_RUNBOOK.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/13_SCALABILITY.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/14_FEATURE_VERIFICATION.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/14_FINAL_AUDIT.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/14_FINAL_SECURITY_REPORT.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/14_FINAL_TEST_REPORT.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/14_RELEASE_CHECKLIST.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/v2/FINAL_IMPLEMENTATION_REPORT.md"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/12-browser-results.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/12-coverage.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/12-forecast-experiment.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/12-forecast-performance.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/12-load-before-auth-budget.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/12-load-results.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/13-container-after.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/13-container-before.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/13-container-final.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/13-development-smoke.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/13-production-smoke.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/13-secret-review.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-audit-client-runtime.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-audit-client.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-audit-root.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-audit-runtime.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-browser-results.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-coverage.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-file-inventory.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-load-results.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-source-review.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-verification-summary.json"
+  },
+  {
+    "status": "??",
+    "path": "docs/verification/14-working-secret-review.json"
+  },
+  {
+    "status": "??",
+    "path": "eslint.config.mjs"
+  },
+  {
+    "status": "??",
+    "path": "ops/Caddyfile"
+  },
+  {
+    "status": "??",
+    "path": "ops/backup.js"
+  },
+  {
+    "status": "??",
+    "path": "ops/compose.admin.example.yaml"
+  },
+  {
+    "status": "??",
+    "path": "ops/development.env.example"
+  },
+  {
+    "status": "??",
+    "path": "scripts/benchmark-platform.js"
+  },
+  {
+    "status": "??",
+    "path": "scripts/check-server-syntax.js"
+  },
+  {
+    "status": "??",
+    "path": "scripts/verify-development.js"
+  },
+  {
+    "status": "??",
+    "path": "scripts/verify-production.js"
+  },
+  {
+    "status": "??",
+    "path": "server/config/runtime.js"
+  },
+  {
+    "status": "??",
+    "path": "server/domains/logistics/unread.js"
+  },
+  {
+    "status": "??",
+    "path": "server/middleware/authWork.js"
+  },
+  {
+    "status": "??",
+    "path": "server/test/authWork.test.js"
+  },
+  {
+    "status": "??",
+    "path": "server/test/backup.test.js"
+  },
+  {
+    "status": "??",
+    "path": "server/test/inputStructure.test.js"
+  },
+  {
+    "status": "??",
+    "path": "server/test/operations.test.js"
+  },
+  {
+    "status": "??",
+    "path": "server/utils/metrics.js"
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "scope": "disposable development Compose; no saved .env",
+  "checks": [
+    "development target",
+    "Vite SPA",
+    "API proxy",
+    "private replica initialization",
+    "database readiness",
+    "operator bootstrap packaged",
+    "automatic username signup and optional captured verification email",
+    "single-use verification through API proxy",
+    "separate verified login and replay rejection"
+  ],
+  "status": "passed"
+}

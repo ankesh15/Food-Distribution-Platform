@@ -1,0 +1,13 @@
+{
+  "fixture": "synthetic pure computation; not operational accuracy",
+  "before": {
+    "iterations": 1000,
+    "days": 366,
+    "ms": 548.73785
+  },
+  "after": {
+    "iterations": 1000,
+    "days": 366,
+    "ms": 66.99297
+  }
+}
