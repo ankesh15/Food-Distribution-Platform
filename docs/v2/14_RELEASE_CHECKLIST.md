@@ -34,7 +34,7 @@
 
 ## Requires remediation or explicit release-risk decision
 
-- [ ] R14-001: strict final container scan/vendor/reachability review; do not hide the 33 high and qualified critical package alert.
+- [x] R14-001 locally resolved on 8 December 2026. The rebuilt release image passed the unchanged strict Trivy gate with zero HIGH or CRITICAL findings. Confirm the hosted runs for the reviewed commit before merging. [Container security verification](13_DOCKER_GUIDE.md#release-image-security-verification)
 - [ ] R14-002: compatible development-tool advisory plan (18 moderate).
 - [ ] Review legacy records before enabling strict policy; do not guess missing measurements/allergens or run an unapproved rewrite.
 - [ ] Keep a single app instance until shared limits, sockets/revocation and storage are implemented/tested.

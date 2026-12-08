@@ -208,6 +208,7 @@ async function main() {
     // Actual production process startup; fixture seeding never invokes a real provider.
     const fixturePassword = randomBytes(24).toString("base64url");
     const seed = `
+      const assert = require('node:assert/strict');
       const fs = require('node:fs');
       const mongoose = require('mongoose');
       const User = require('./server/models/User');
@@ -215,6 +216,8 @@ async function main() {
       const { saveImage } = require('./server/middleware/upload');
       const sharp = require('sharp');
       async function main() {
+        assert.equal(process.getuid(), 1000);
+        assert.equal(process.getgid(), 1000);
         const password = fs.readFileSync(0, 'utf8');
         await mongoose.connect(fs.readFileSync('/run/secrets/database', 'utf8'));
         let donor;
@@ -498,6 +501,7 @@ async function main() {
           "HTTP-to-HTTPS redirect",
           "gzip asset compression",
           "database readiness",
+          "non-root runtime with existing upload volume ownership",
           "HTTPS cookie/login/refresh",
           "WebSocket upgrade/auth",
           "discovery",
